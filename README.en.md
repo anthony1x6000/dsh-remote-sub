@@ -74,6 +74,10 @@ Upgrading from an older version: auto-reconnect entries that predate `lastActive
 
 <img src="docs/shots/port-forwards.png" alt="Port forwarding panel with local/reverse directions, per-row auto reconnect and the add form" width="900"/>
 
+### Optional tailcat transport
+
+Instead of reaching an SSH port over the network directly, a machine can dial through [tailcat](https://github.com/tailscale/tailcat), which carries SSH over Tailscale's WireGuard data plane without the Tailscale control plane. Run `tailcat serve <ssh-port>` on the remote, then put its `tc...` address (and optionally a tailcat key or binary path) on the machine in Settings → Remote workspaces. The machine switches to the system-OpenSSH backend and uses `tailcat` as its `ProxyCommand`; credentials, host keys and SFTP stay unchanged. tailcat is an external CLI you install yourself (pin a version — its interface has no stability guarantee), and the address is a credential: keep it private and prefer a saved server key with `--allow`.
+
 ### Edit and build with the agent
 
 Tool cards show applied changes, actual exit codes and build output, with compiler diagnostics linking to source. Saving detects remote conflicts, preserves CRLF and protects newer input typed during the save.

@@ -324,6 +324,10 @@ scripts/dev-run.sh --status    # 是否在运行
 | `keyboardInteractive` | bool | `false` | 允许 keyboard-interactive 认证（OTP/MFA）并复用配置的密码 |
 | `backend` | string | `native` | SSH 传输后端（issue #51）。`native`=内置 ssh2（密码/私钥/agent/动态码）；`openssh`=**调用本机 `ssh` 命令**，因此支持 GSSAPI/Kerberos（`kinit` 后免密）以及 `ProxyCommand`、`PKCS11Provider`、`Match` 等 OpenSSH 专有特性。**可按机器单独设置**。代价：每条命令新建一次连接（比 native 慢）；SFTP 仍复用单条长连接。主机名会被**原样**交给 ssh（`~/.ssh/config` 是配置唯一来源），主机密钥也由 ssh 用你自己的 `known_hosts` 校验 |
 | `sshBinary` | string | `''` | `openssh` 后端调用的 `ssh` 可执行文件（留空=用 PATH 里的 `ssh`） |
+| `tailcatAddress` | string | `''` | 可选的 tailcat 服务器地址（或 DNS 名），暴露本机 SSH 端口；填写后通过 `openssh` 后端以 tailcat CLI 作为 ProxyCommand 连接 |
+| `tailcatPort` | int | `22` | tailcat 服务器暴露的远端端口 |
+| `tailcatBinary` | string | `''` | `tailcat` 可执行文件（留空=用 PATH 里的 `tailcat`） |
+| `tailcatKey` | string | `''` | 通过 `--key` 传给 tailcat 的客户端密钥名或私钥路径（留空=tailcat 默认 client-default 密钥） |
 | `proxy` | object | — | 跳板机：`{ host, port?, username?, password?, privateKeyPath? }`；语义是「在跳板机上连目标 host:port」，所以也能用来连跳板机上 docker 容器的 sshd（见「常见问题」里的 issue #56） |
 | `autoPush` | bool | `false` | 镜像内文件被编辑后自动推回远端（watcher，带防抖） |
 | `auditLog` | bool | `true` | 把执行的命令追加到 `$DSH_HOME/remote-workspaces/audit.log` |

@@ -332,6 +332,10 @@ Deploying to a product profile is a separate, explicit action (`./sync.sh`) for 
 | `keyboardInteractive` | bool | `false` | allow keyboard-interactive auth (OTP/MFA) with the configured password |
 | `backend` | string | `native` | SSH transport backend (issue #51). `native` = the built-in ssh2 client (password / private key / agent / OTP); `openssh` = **drive the local `ssh` command**, which is the only way to reach hosts whose sole authentication method is GSSAPI/Kerberos (log in once with `kinit`), and which also honours `ProxyCommand`, `PKCS11Provider`, `Match` blocks and the rest of `~/.ssh/config`. **Settable per machine.** The cost is a fresh connection per command (slower than native); SFTP still reuses one session. The host name is handed to ssh **verbatim** (so `~/.ssh/config` stays the single source of truth) and host keys are checked by ssh against your own `known_hosts` |
 | `sshBinary` | string | `''` | the `ssh` executable the `openssh` backend drives (empty = the `ssh` on PATH) |
+| `tailcatAddress` | string | `''` | optional tailcat server address (or DNS name) exposing this host's SSH port; when set, the machine dials through the tailcat CLI on the `openssh` backend |
+| `tailcatPort` | int | `22` | remote port served by the tailcat server |
+| `tailcatBinary` | string | `''` | the `tailcat` executable (empty = the `tailcat` on PATH) |
+| `tailcatKey` | string | `''` | tailcat client key name or private-key path passed as `--key` (empty = tailcat's client-default key) |
 | `proxy` | object | — | jump host: `{ host, port?, username?, password?, privateKeyPath? }`; it means "reach the target host:port from the bastion", which is also what reaches a docker container's sshd on the bastion (see the issue #56 entry in the FAQ) |
 | `autoPush` | bool | `false` | auto-push edited mirror files back to the remote (watcher, debounced) |
 | `auditLog` | bool | `true` | append executed commands to `$DSH_HOME/remote-workspaces/audit.log` |
