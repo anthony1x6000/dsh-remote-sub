@@ -96,6 +96,7 @@ dsh plugin --profile web add "github:anthony1x6000/dsh-remote-sub#main"
 - 在精确的 **0.2.3-alpha.4**、**0.3.0-rc.1** 和 **0.3.0-rc.2** 上，同一 SSH config 别名绑定的工作区可显式选择官方 SSH Environment / 执行主机；头部显示当前后端并可切回。默认仍是 dsh-remote，官方沙箱失败不会回退到插件 SSH。前置条件与限制见[共存说明](https://github.com/flymysql/dsh-remote/blob/main/docs/reference.zh.md#官方-ssh-environment-共存)。
 - 文件栏直接访问远端；镜像按需同步。草稿在当前页面内存，崩溃或强制退出仍可能丢失。
 - 不提供远端语言服务、扩展宿主或调试器。Agent 使用配置的 SSH 身份执行命令，请只配置可信主机。
+- Tailscale SSH 的 `check` 模式是预期的登录步骤：`ssh` 要求额外验证时，`rw_connect` 和 SSH 工具会直接返回 `https://login.tailscale.com/a/...` 批准链接，而不是报超时。打开链接批准后重试即可；远程会话中的 Agent 也会被要求在遇到该提示时把链接交给你。
 
 ## 文档与社区
 

@@ -96,6 +96,7 @@ Tool cards show applied changes, actual exit codes and build output, with compil
 - On **0.2.3-alpha.4**, **0.3.0-rc.1** and **0.3.0-rc.2**, a workspace bound through a concrete SSH config alias can explicitly opt into official SSH Environment / exec-host. The header identifies the backend and offers an explicit switch back; dsh-remote remains the default and official sandbox failures never fall back to plugin SSH. See [coexistence requirements and limits](https://github.com/flymysql/dsh-remote/blob/main/docs/reference.en.md#official-ssh-environment-coexistence).
 - Files access the remote host directly; mirrors sync on demand. Drafts live in page memory and can be lost after a crash or forced exit.
 - No remote language server, extension host or debugger. The agent runs commands as your configured SSH user; configure trusted hosts only.
+- Tailscale SSH `check` mode is an expected login step: when `ssh` asks for an additional check, `rw_connect` and the SSH tools return the `https://login.tailscale.com/a/...` approval link instead of a timeout. Open the link, approve it, and retry; remote agents are instructed to relay the link to you.
 
 ## Documentation and community
 
