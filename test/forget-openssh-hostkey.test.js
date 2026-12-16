@@ -88,9 +88,12 @@ test('forgetOpenSshHostKey keeps the file mode and reports a missing file as not
     assert.deepEqual(hostkey.forgetOpenSshHostKey(file, 'seam.example', 22), { removed: 0, error: null })
     assert.equal(existsSync(file), false, 'forgetting an absent store must not create one')
     writeFileSync(file, 'seam.example ssh-ed25519 AAAA\n')
-    chmodSync(file, 0o600)
+    // POSIX modes only: Windows has no chmod bit that survives a rewrite.
+    if (process.platform !== 'win32') chmodSync(file, 0o600)
     assert.equal(hostkey.forgetOpenSshHostKey(file, 'seam.example', 22).removed, 1)
-    assert.equal(statSync(file).mode & 0o777, 0o600, 'the rewritten known_hosts keeps its permissions')
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(file).mode & 0o777, 0o600, 'the rewritten known_hosts keeps its permissions')
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
