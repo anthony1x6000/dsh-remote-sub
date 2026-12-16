@@ -2,6 +2,13 @@
 
 All notable changes to **dsh-remote**.
 
+## Unreleased
+### 修复从 GitHub 安装时缺少 ssh2（ERR_MODULE_NOT_FOUND）
+
+- 移除发布包的 `bundleDependencies`。`github:` 安装只带仓库文件，pnpm 不会为 bundled 依赖创建 `node_modules`，反而会跳过安装，导致插件首次加载 `import 'ssh2'` 直接失败；`ssh2` 及其硬依赖闭包现在作为普通依赖安装，npm 安装同样生效。
+- 构建脚本策略由宿主 profile 的 `pnpm-workspace.yaml` 决定。`ssh2` 的安装脚本只编译可选原生绑定，纯 JS 路径完全可用；可以批准构建，也可以把 `ssh2` / `cpu-features` 的 `allowBuilds` 设为 `false` 后直接使用纯 JS。
+- 从本仓库安装尚未发布的提交：`dsh plugin --profile web add "github:anthony1x6000/dsh-remote-sub#main"`。
+
 ## 1.6.10 — 2026-12-14
 ### 修复 DSH 0.3.0-rc.2 无法加载插件（#402）
 

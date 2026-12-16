@@ -63,10 +63,10 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
 
-      # bundleDependencies ship the ssh2 closure from node_modules AS IS, so the
-      # tree must never run install scripts (PUBLISH.md §3): --ignore-scripts
-      # keeps native build artifacts out of the tarball. The gates below then
-      # run against exactly the tree that gets packed — a feature, not a risk.
+      # node_modules no longer ships: ssh2 installs from the registry as a
+      # normal dependency (bundling it broke github: installs). --ignore-scripts
+      # still keeps native build artifacts out of this checkout, and the gates
+      # below run against exactly the tree that gets packed.
       - run: npm ci --legacy-peer-deps --no-audit --no-fund --ignore-scripts
 
       - name: Gates (same four as PUBLISH.md)

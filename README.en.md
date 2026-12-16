@@ -26,6 +26,12 @@ Use the normal layout or choose the optional **three-column IDE layout** to view
 dsh plugin --profile web add dsh-remote
 ```
 
+Install a commit from this fork directly from GitHub:
+
+```bash
+dsh plugin --profile web add "github:anthony1x6000/dsh-remote-sub#main"
+```
+
 After installation or an upgrade, restart DSH Web and refresh the page. Check automatic-update status under Settings → Remote workspaces → Preferences.
 
 ## Start in 3 steps
