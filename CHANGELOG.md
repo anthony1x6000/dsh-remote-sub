@@ -3,6 +3,9 @@
 All notable changes to **dsh-remote**.
 
 ## Unreleased
+### 修复 `rw_search` 的 POSIX 快速路径丢弃有效结果
+
+- `rg`/`grep -R` 在扫描中遇到无法读取的条目（例如以普通用户搜索 `/etc` 时的 `Permission denied`）会先输出已读到的匹配，再以退出码 2 结束。以前任何非 0/1 的退出码都被当作「工具不可用」，已经得到的匹配被丢弃，搜索转入 SFTP 遍历；在较大的目录树上这次遍历可能在读到文件前就耗尽预算，`rw_search` 因此返回「无匹配」。现在退出码 2 且标准输出有可用行时保留这些匹配，并把结果标记为不完整（TRUNCATED）；标准输出没有任何可用行时仍回退到 SFTP 遍历。
 ### 修复 OpenSSH 后端忘记主机指纹无效
 
 - `/remote forget-key` 和 `/dsh-remote/forget-key` 以前只清原生 JSON 注册表 `known_hosts.json`。OpenSSH 后端把 `ssh` 指向同目录的纯文本 `known_hosts`，所以主机换钥后即使忘记了指纹，下次连接仍报 `REMOTE HOST IDENTIFICATION HAS CHANGED`。现在两条路径同时清理两个存储。
