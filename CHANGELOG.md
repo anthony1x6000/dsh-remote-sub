@@ -3,6 +3,12 @@
 All notable changes to **dsh-remote**.
 
 ## Unreleased
+### 将 Tailscale SSH 的额外验证（check）作为预期登录步骤返回批准链接
+
+- 使用 `openssh` 后端连接启用 Tailscale SSH `check` 的 tailnet 主机时，`ssh` 会输出 `Tailscale SSH requires an additional check` 和 `https://login.tailscale.com/a/...` 批准链接，然后等待用户在浏览器中批准。以前 `rw_connect` 的探测超时会把链接丢掉，只报探测超时；SFTP 打开也会等到 `commandTimeoutMs` 才把这段输出当成超时错误。现在检测到批准链接后立即以 `TAILSCALE_SSH_CHECK` 失败（不重试），保留原始输出和链接。
+- `rw_connect`、`rw_exec` 和错误分类都明确说明这是预期登录步骤并给出确切链接；远程会话的系统提示要求 Agent 遇到该提示时始终把链接交给用户、等用户批准后重试，而不是当成连接故障。
+- 文档（README 中英文）补充说明；新增单元与真实子进程测试覆盖探测、连接、SFTP、`rw_connect` 返回文本和提示词。
+
 ### 修复 `rw_search` 的 POSIX 快速路径丢弃有效结果
 
 - `rg`/`grep -R` 在扫描中遇到无法读取的条目（例如以普通用户搜索 `/etc` 时的 `Permission denied`）会先输出已读到的匹配，再以退出码 2 结束。以前任何非 0/1 的退出码都被当作「工具不可用」，已经得到的匹配被丢弃，搜索转入 SFTP 遍历；在较大的目录树上这次遍历可能在读到文件前就耗尽预算，`rw_search` 因此返回「无匹配」。现在退出码 2 且标准输出有可用行时保留这些匹配，并把结果标记为不完整（TRUNCATED）；标准输出没有任何可用行时仍回退到 SFTP 遍历。
