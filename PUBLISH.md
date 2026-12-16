@@ -41,14 +41,18 @@ Optional: `scripts/boot-smoke.sh` if a desktop harness is installed.
 
 ## 3. Publish to npm
 
-**0.8.47 起发布包带 `bundleDependencies`（ssh2 及其硬依赖闭包随 tarball 分发，
-为绕开 pnpm 11 默认拦截依赖构建脚本导致的安装失败，issue #57）。**
-bundled 依赖是从本地 `node_modules` 原样打进 tarball 的，所以发布前必须保证
-本地依赖树是**没跑过 install 脚本**的干净状态，否则本机编出的 `.node` 原生
-二进制会混进 tarball 分发给所有平台：
+**自本分支起，发布包不再内置 `bundleDependencies`（`ssh2` 及其硬依赖闭包）。**
+从 GitHub 安装（`github:...#main`）时 pnpm 只拿到仓库内容，bundled 的
+`node_modules/ssh2` 并不存在，而 pnpm 又会跳过 bundled 依赖的安装——插件首次
+加载直接报 `ERR_MODULE_NOT_FOUND: ssh2`。现在 `ssh2` 和普通依赖一样从 registry
+安装。构建脚本是否运行由宿主 profile 的 `pnpm-workspace.yaml` 决定（DSH 的插件
+管理器会列出待批项）。`ssh2` 的安装脚本只编译**可选**原生 crypto 绑定，纯 JS
+路径即可工作，因此也可以在 profile 里把 `ssh2` / `cpu-features` 的
+`allowBuilds` 设为 `false`。
+
+发布前不再需要为打包而准备无原生产物的依赖树——`node_modules` 不进入 tarball：
 
 ```bash
-npm install --ignore-scripts   # 刷新依赖树但不构建任何原生产物
 npm publish                    # Granular Access Token with Bypass-2FA (npm 2026 policy)
 ```
 
