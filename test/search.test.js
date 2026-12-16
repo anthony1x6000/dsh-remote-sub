@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { searchTree, matchGlob, searchViaShell } from '../lib/search.js'
@@ -303,6 +303,34 @@ test('searchViaShell reports truncation when a file fills the cap exactly', asyn
   assert.equal(r.truncated, true, 'a full cap means there may be more — say so')
 })
 
+test('searchViaShell returns readable hits from a real tree that also has an unreadable entry', async (t) => {
+  // Real commands, real permission error: the fixture tests above can only
+  // simulate exit 2. grep -R and rg both exit 2 after printing the rows they
+  // could read, which is exactly the /etc case that came up on ally.
+  if (process.platform === 'win32') return t.skip('POSIX shell fast path only')
+  if (typeof process.getuid !== 'function' || process.getuid() === 0) return t.skip('root can read everything')
+  if (!hasShellTool('rg') && !hasShellTool('grep')) return t.skip('neither rg nor grep is installed')
+
+  const root = writeTempTree({ 'readable.txt': 'NEEDLE readable\n', 'locked/secret.txt': 'NEEDLE secret\n' })
+  const locked = path.join(root, 'locked')
+  chmodSync(locked, 0o000)
+  t.after(() => { chmodSync(locked, 0o700); rmSync(root, { recursive: true, force: true }) })
+
+  const runs = [{ label: 'default', env: undefined }]
+  const grepOnlyPath = pathWithout('rg')
+  if (grepOnlyPath && spawnSync('sh', ['-c', 'command -v grep >/dev/null 2>&1'],
+    { encoding: 'utf8', env: { ...process.env, PATH: grepOnlyPath } }).status === 0) {
+    runs.push({ label: 'grep-only', env: { PATH: grepOnlyPath } })
+  }
+  for (const run of runs) {
+    const pool = { platform: 'posix', exec: async (script) => runShell(script, run.env) }
+    const r = await searchViaShell(pool, root, { pattern: 'NEEDLE' })
+    assert.ok(r.matches.some((m) => m.path === path.join(root, 'readable.txt')),
+      run.label + ': the readable match must survive the unreadable entry, got: ' + JSON.stringify(r.matches))
+    assert.equal(r.truncated, true, run.label + ': an incomplete scan must say so')
+  }
+})
+
 test('searchViaShell reports scanned as distinct files with hits', async () => {
   // The shell path cannot know how many files the tool opened, so `scanned` must
   // not be the number of match ROWS (it used to be exactly that).
@@ -328,4 +356,56 @@ test('searchRemote falls back to SFTP when shell search is unavailable', async (
   const r = await searchRemote(pool, '/proj', { regex: /hit/, pattern: 'hit', maxScanBytes: 1024, isIgnored: () => false })
   assert.equal(r.matches.length, 1)
   assert.equal(r.matches[0].path, '/proj/a.txt')
+})
+
+test('searchViaShell keeps matches when the tool exits 2 for unreadable entries', async () => {
+  // ★ Regression (observed on ally, 2026-12-15): `grep -R /etc` prints every
+  // readable match and then exits 2 because it could not open some files
+  // (permission denied). Treating any code other than 0/1 as "the tool is
+  // missing" threw away the valid rows and fell through to the SFTP walk, which
+  // on /etc burned its whole budget before reaching /etc/passwd, so rw_search
+  // returned "no matches". A partial result is a result; the exit code only
+  // means the scan was incomplete.
+  const pool = {
+    platform: 'posix',
+    exec: async () => ({
+      code: 2,
+      stdout: '/etc/passwd:1:root:x:0:0:root:/root:/bin/bash\n/etc/group:3:root:x:0:\n',
+      stderr: 'grep: /etc/shadow: Permission denied\n',
+      signal: null,
+    }),
+  }
+  const r = await searchViaShell(pool, '/etc', { pattern: 'root' })
+  assert.equal(r.matches.length, 2)
+  assert.equal(r.matches[0].path, '/etc/passwd')
+  assert.equal(r.matches[1].line, 3)
+  assert.equal(r.truncated, true, 'an incomplete scan must not look complete')
+})
+
+test('searchViaShell still throws on exit 2 when there is nothing usable', async () => {
+  // No stdout rows means the failure is real (cd failed, tool exploded): the
+  // caller must still be allowed to fall back to the SFTP walk.
+  const pool = {
+    platform: 'posix',
+    exec: async () => ({ code: 2, stdout: '', stderr: 'sh: cd: /nope: No such file or directory\n', signal: null }),
+  }
+  await assert.rejects(() => searchViaShell(pool, '/nope', { pattern: 'root' }), /No such file/)
+})
+
+test('searchRemote does not fall back to the walk when exit 2 already returned matches', async () => {
+  const { searchRemote } = await import('../lib/search.js')
+  const fs = new MemFs()
+  seed(fs, { 'etc/passwd': 'root:x:0:0' })
+  let walked = false
+  const sftp = makeSftp(fs)
+  const origReaddir = sftp.readdir
+  sftp.readdir = async (...a) => { walked = true; return origReaddir(...a) }
+  const pool = {
+    platform: 'posix',
+    exec: async () => ({ code: 2, stdout: '/etc/passwd:1:root:x:0:0\n', stderr: 'grep: /etc/shadow: Permission denied\n', signal: null }),
+    sftp: async () => { walked = true; return sftp },
+  }
+  const r = await searchRemote(pool, '/etc', { regex: /root/, pattern: 'root', maxScanBytes: 1024, isIgnored: () => false })
+  assert.equal(r.matches.length, 1)
+  assert.equal(walked, false, 'valid fast-path rows must not trigger the slow walk')
 })
