@@ -3,6 +3,12 @@
 All notable changes to **dsh-remote**.
 
 ## Unreleased
+### 修复 OpenSSH 后端忘记主机指纹无效
+
+- `/remote forget-key` 和 `/dsh-remote/forget-key` 以前只清原生 JSON 注册表 `known_hosts.json`。OpenSSH 后端把 `ssh` 指向同目录的纯文本 `known_hosts`，所以主机换钥后即使忘记了指纹，下次连接仍报 `REMOTE HOST IDENTIFICATION HAS CHANGED`。现在两条路径同时清理两个存储。
+- 纯文本存储按 `ssh` 自己的写法匹配：明文与 `|1|salt|hash` 哈希条目（`HashKnownHosts`）、非 22 端口的 `[host]:port`、`@cert-authority`/`@revoked` 前缀；其余行逐字节保留，原子写回并保持原文件权限。
+- 原生注册表读失败时返回错误，不再报告成功（路由 `ok:false`，命令文本说明原因）。
+
 ### 修复从 GitHub 安装时缺少 ssh2（ERR_MODULE_NOT_FOUND）
 
 - 移除发布包的 `bundleDependencies`。`github:` 安装只带仓库文件，pnpm 不会为 bundled 依赖创建 `node_modules`，反而会跳过安装，导致插件首次加载 `import 'ssh2'` 直接失败；`ssh2` 及其硬依赖闭包现在作为普通依赖安装，npm 安装同样生效。
