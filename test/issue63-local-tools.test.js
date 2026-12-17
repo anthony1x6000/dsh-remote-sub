@@ -2,16 +2,16 @@
 //
 // All 21 rw_* tools register globally (at registration time there is no
 // session to consult), yet 16 of them can never succeed in a local session —
-// bindingFor() refuses them with "this session is LOCAL". The plugin now
-// trims the per-request tool list in the `system-prompt/assemble` waterfall:
-// a session whose cwd maps to a mirror keeps everything; anything else gets
-// the configuration loop (rw_machines / rw_connect / rw_pick_workspace), or
-// none / all per config.localTools.
+// bindingFor() refuses them with "this session is LOCAL". Scoped
+// `tools.restrict()` is the live filter: a session whose cwd maps to a mirror
+// keeps everything; anything else gets the configuration loop (rw_machines /
+// rw_connect / rw_pick_workspace), or none / all per config.localTools.
 //
-// The harness host passes `{ agent, scope: agent }` as the assemble context
-// (dsh-agent's assembleContextFor), so these tests invoke the captured
-// listener the same way. The SSH layer is never touched: the filter only
-// reads the mirror registry on disk.
+// DSH 0.3's `system-prompt/assemble` presentation carries only
+// { sections, contexts, variables }; tool schemas are ordered separately, so
+// the plugin's assemble hook only syncs the official-UI choice and delegates.
+// The SSH layer is never touched: the filter only reads the mirror registry
+// on disk.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -41,19 +41,21 @@ function makeHome() {
 }
 
 /** Minimal ctx: apply() needs effect/inject/get/tools/systemPrompt; `on`
- *  captures the assemble listener under test. */
-function makeCtx() {
+ *  captures the listeners under test, `get` serves the optional services. */
+function makeCtx({ agents = [], services = {} } = {}) {
   const tools = new Map()
   const listeners = new Map()
+  const provided = { agents: { list: () => agents }, ...services }
+  const context = {
+    effect: () => {},
+    inject(names, callback) { if (names.every((name) => provided[name] !== undefined)) callback(context) },
+    get: (name) => provided[name],
+    on: (event, fn) => { listeners.set(event, fn); return () => {} },
+    tools: { register: (t) => tools.set(t.name, t) },
+    systemPrompt: { section: () => {} },
+  }
   return {
-    ctx: {
-      effect: () => {},
-      inject: () => {},
-      get: () => undefined,
-      on: (event, fn) => { listeners.set(event, fn); return () => {} },
-      tools: { register: (t) => tools.set(t.name, t) },
-      systemPrompt: { section: () => {} },
-    },
+    ctx: context,
     tools,
     listeners,
   }
@@ -75,88 +77,97 @@ const CONFIG = {
   localTools: 'bootstrap',
 }
 
-/** A minimal PromptAssembly stand-in: the filter only reads `tools[].name`. */
-const assemblyFor = (names) => ({
+/** A minimal PromptPresentation stand-in for the assemble waterfall. */
+const assemblyFor = () => ({
   sections: [],
   contexts: [],
   variables: {},
-  tools: names.map((name) => ({ name, description: `desc of ${name}`, parameters: { type: 'object' } })),
 })
 
-// Two bootstrap tools, four operation tools, and two non-rw harness tools —
-// the non-rw ones must survive every mode untouched.
-const NAMES = [
-  'rw_machines', 'rw_connect', 'rw_pick_workspace',
-  'rw_exec', 'rw_read_file', 'rw_info', 'rw_disconnect',
-  'pwsh', 'read_file',
-]
-
 /** Invoke the captured listener the way the host's waterfall would. */
-async function runFilter(listener, assembly, agentCtx) {
+async function runAssemble(listener, assembly, agentCtx) {
   let nextCalls = 0
   const next = async () => { nextCalls += 1; return assembly }
   const result = await listener(assembly, agentCtx, next)
   return { result, nextCalls }
 }
 
-const ctxForCwd = (cwd) => (cwd === undefined
-  ? { agent: { session: { header: {} } } }
-  : { agent: { session: { header: { cwd } } } })
+/** A session whose `agent.ctx` exposes the scoped restriction API. */
+function scopedAgent(cwd) {
+  const restrictions = []
+  const agent = {
+    session: { header: cwd === undefined ? {} : { cwd } },
+    ctx: {
+      tools: {
+        restrict(filter) {
+          restrictions.push(filter)
+          return () => { restrictions.push({ dispose: true }) }
+        },
+      },
+    },
+  }
+  return { agent, restrictions }
+}
 
-const toolNames = (assembly) => assembly.tools.map((t) => t.name)
+const ctxForCwd = (agent) => ({ agent })
 
-test('assemble listener is registered and trims a LOCAL session to the bootstrap loop', async (t) => {
+test('assemble listener is registered, syncs then delegates the presentation unchanged', async (t) => {
   const { home } = makeHome()
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
+  const { agent } = scopedAgent(path.join(home, 'plain-local-dir'))
+  const { ctx, listeners } = makeCtx({ agents: [agent] })
   await mod.apply(ctx, { ...CONFIG })
 
   const listener = listeners.get('system-prompt/assemble')
   assert.equal(typeof listener, 'function', 'apply() must register a system-prompt/assemble waterfall listener')
 
-  const localCwd = path.join(home, 'plain-local-dir')
-  mkdirSync(localCwd, { recursive: true })
-  const assembly = assemblyFor(NAMES)
-  const { result, nextCalls } = await runFilter(listener, assembly, ctxForCwd(localCwd))
+  const assembly = assemblyFor()
+  const { result, nextCalls } = await runAssemble(listener, assembly, ctxForCwd(agent))
 
   assert.equal(nextCalls, 1, 'the waterfall contract: next() is called exactly once')
-  assert.deepEqual(toolNames(result), ['rw_machines', 'rw_connect', 'rw_pick_workspace', 'pwsh', 'read_file'])
-  // The operation tools are gone; the surviving tools keep their schemas intact.
-  const kept = result.tools.find((x) => x.name === 'rw_connect')
-  assert.equal(kept.description, 'desc of rw_connect', 'filtering must not rewrite surviving schemas')
-  assert.notEqual(result, assembly, 'a filtered assembly is a new object (no mutation of the input)')
-  assert.equal(toolNames(assembly).length, NAMES.length, 'input assembly left unmutated')
+  assert.equal(result, assembly, 'the 0.3 presentation passes through unchanged (tools are ordered separately)')
+})
+
+test("a LOCAL session's scoped restriction denies the non-bootstrap rw_* tools", async (t) => {
+  const { home } = makeHome()
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const mod = await loadPlugin(home)
+  const localCwd = path.join(home, 'plain-local-dir')
+  mkdirSync(localCwd, { recursive: true })
+  const { agent, restrictions } = scopedAgent(localCwd)
+  const { ctx } = makeCtx({ agents: [agent] })
+  await mod.apply(ctx, { ...CONFIG })
+
+  const deny = restrictions[0] && restrictions[0].deny
+  assert.ok(Array.isArray(deny), 'a local session gets a deny restriction')
+  for (const name of ['rw_machines', 'rw_connect', 'rw_pick_workspace']) {
+    assert.equal(deny.includes(name), false, `${name} stays visible in a local session`)
+  }
+  for (const name of ['rw_exec', 'rw_read_file', 'rw_info', 'rw_environment']) {
+    assert.ok(deny.includes(name), `${name} is hidden in a local session`)
+  }
 })
 
 test('a mirror-bound session keeps the full surface', async (t) => {
   const { home, mirrorCwd } = makeHome()
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
+  const { agent, restrictions } = scopedAgent(mirrorCwd)
+  const { ctx } = makeCtx({ agents: [agent] })
   await mod.apply(ctx, { ...CONFIG })
-  const listener = listeners.get('system-prompt/assemble')
-  assert.equal(typeof listener, 'function')
-
-  const assembly = assemblyFor(NAMES)
-  const { result, nextCalls } = await runFilter(listener, assembly, ctxForCwd(mirrorCwd))
-  assert.equal(nextCalls, 1)
-  assert.deepEqual(toolNames(result), NAMES)
-  assert.equal(result, assembly, 'untouched assemblies pass through by reference')
+  assert.deepEqual(restrictions, [], 'a remote session is never restricted')
 })
 
-test('an assembly without agent/cwd is left alone', async (t) => {
+test('an agent without cwd is never restricted', async (t) => {
   const { home } = makeHome()
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
-  await mod.apply(ctx, { ...CONFIG })
-  const listener = listeners.get('system-prompt/assemble')
-
-  for (const agentCtx of [undefined, {}, { agent: {} }, ctxForCwd(undefined)]) {
-    const assembly = assemblyFor(NAMES)
-    const { result } = await runFilter(listener, assembly, agentCtx)
-    assert.deepEqual(toolNames(result), NAMES, `agentCtx=${JSON.stringify(agentCtx)} must pass through`)
+  for (const cwd of [undefined]) {
+    const { agent, restrictions } = scopedAgent(cwd)
+    const { ctx } = makeCtx({ agents: [agent] })
+    await mod.apply(ctx, { ...CONFIG })
+    assert.deepEqual(restrictions, [], `cwd=${cwd} must not be restricted`)
   }
 })
 
@@ -164,43 +175,46 @@ test("localTools 'none' hides every rw_* tool in a local session", async (t) => 
   const { home } = makeHome()
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
-  await mod.apply(ctx, { ...CONFIG, localTools: 'none' })
-  const listener = listeners.get('system-prompt/assemble')
-
   const localCwd = path.join(home, 'plain-local-dir')
   mkdirSync(localCwd, { recursive: true })
-  const { result } = await runFilter(listener, assemblyFor(NAMES), ctxForCwd(localCwd))
-  assert.deepEqual(toolNames(result), ['pwsh', 'read_file'])
+  const { agent, restrictions } = scopedAgent(localCwd)
+  const { ctx } = makeCtx({ agents: [agent] })
+  await mod.apply(ctx, { ...CONFIG, localTools: 'none' })
+
+  const deny = restrictions[0] && restrictions[0].deny
+  assert.ok(Array.isArray(deny), 'none mode denies the whole rw_* surface')
+  for (const name of ['rw_machines', 'rw_connect', 'rw_pick_workspace', 'rw_exec', 'rw_environment']) {
+    assert.ok(deny.includes(name), `${name} is hidden in localTools 'none'`)
+  }
 })
 
 test("localTools 'all' keeps the legacy full surface even in a local session", async (t) => {
   const { home } = makeHome()
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
-  await mod.apply(ctx, { ...CONFIG, localTools: 'all' })
-  const listener = listeners.get('system-prompt/assemble')
-
   const localCwd = path.join(home, 'plain-local-dir')
   mkdirSync(localCwd, { recursive: true })
-  const { result, nextCalls } = await runFilter(listener, assemblyFor(NAMES), ctxForCwd(localCwd))
-  assert.equal(nextCalls, 1, "'all' still honours the waterfall (downstream listeners run)")
-  assert.deepEqual(toolNames(result), NAMES)
+  const { agent, restrictions } = scopedAgent(localCwd)
+  const { ctx } = makeCtx({ agents: [agent] })
+  await mod.apply(ctx, { ...CONFIG, localTools: 'all' })
+
+  assert.deepEqual(restrictions, [], "'all' installs no restriction")
 })
 
 test("an invalid localTools value degrades to 'bootstrap'", async (t) => {
   const { home } = makeHome()
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
-  await mod.apply(ctx, { ...CONFIG, localTools: 'everthing' })
-  const listener = listeners.get('system-prompt/assemble')
-
   const localCwd = path.join(home, 'plain-local-dir')
   mkdirSync(localCwd, { recursive: true })
-  const { result } = await runFilter(listener, assemblyFor(NAMES), ctxForCwd(localCwd))
-  assert.deepEqual(toolNames(result), ['rw_machines', 'rw_connect', 'rw_pick_workspace', 'pwsh', 'read_file'])
+  const { agent, restrictions } = scopedAgent(localCwd)
+  const { ctx } = makeCtx({ agents: [agent] })
+  await mod.apply(ctx, { ...CONFIG, localTools: 'everthing' })
+
+  const deny = restrictions[0] && restrictions[0].deny
+  assert.ok(Array.isArray(deny), 'an invalid value still restricts as bootstrap')
+  assert.equal(deny.includes('rw_machines'), false)
+  assert.ok(deny.includes('rw_exec'))
 })
 
 test('a mirror with a broken meta counts as LOCAL (resolveMirror reports no binding)', async (t) => {
@@ -212,13 +226,15 @@ test('a mirror with a broken meta counts as LOCAL (resolveMirror reports no bind
   mkdirSync(broken, { recursive: true })
   writeFileSync(path.join(broken, '.dsh-remote-meta.json'), '{not json')
 
+  const { agent, restrictions } = scopedAgent(broken)
   const mod = await loadPlugin(home)
-  const { ctx, listeners } = makeCtx()
+  const { ctx } = makeCtx({ agents: [agent] })
   await mod.apply(ctx, { ...CONFIG })
-  const listener = listeners.get('system-prompt/assemble')
 
-  const { result } = await runFilter(listener, assemblyFor(NAMES), ctxForCwd(broken))
-  assert.deepEqual(toolNames(result), ['rw_machines', 'rw_connect', 'rw_pick_workspace', 'pwsh', 'read_file'])
+  const deny = restrictions[0] && restrictions[0].deny
+  assert.ok(Array.isArray(deny), 'a broken meta must not grant the remote surface')
+  assert.equal(deny.includes('rw_machines'), false)
+  assert.ok(deny.includes('rw_exec'))
 })
 
 test('LOCAL_BOOTSTRAP_TOOLS only names tools the plugin really registers', async (t) => {
