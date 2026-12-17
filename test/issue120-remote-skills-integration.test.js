@@ -97,8 +97,8 @@ test('rw_push invalidates only after actual completion; dryRun and read-only res
 
   const listeners = host.listeners.get('tools/result') || []
   const beforeExec = invalidations()
-  for (const fn of listeners) await fn({ name: 'rw_read_file' }, { name: 'rw_read_file' })
+  for (const fn of listeners) await fn({ name: 'rw_read_file' }, {})
   assert.equal(invalidations(), beforeExec, 'read-only tools do not invalidate')
-  for (const fn of listeners) await fn({ name: 'rw_exec' }, { name: 'rw_exec' })
+  for (const fn of listeners) await fn({ name: 'rw_exec' }, {})
   assert.ok(invalidations() > beforeExec, 'successful rw_exec conservatively invalidates')
 })

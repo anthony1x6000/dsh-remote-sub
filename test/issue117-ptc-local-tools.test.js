@@ -204,7 +204,7 @@ test('an agent without cwd keeps the full PTC surface', async (t) => {
   assertPtcSurface(await h.assemble(noCwd.agent), ALL_RW)
 })
 
-test('legacy DSH without tools.restrict keeps the native fallback and never rejects creation', async (t) => {
+test('an agent context without tools.restrict never rejects creation', async (t) => {
   const { home, localCwd } = makeHome()
   process.env.DSH_HOME = home
   t.after(() => rmSync(home, { recursive: true, force: true }))
@@ -224,10 +224,9 @@ test('legacy DSH without tools.restrict keeps the native fallback and never reje
 
   const assembly = {
     sections: [], contexts: [], variables: {},
-    tools: [...registered.values(), { name: 'read' }].map((tool) => ({
-      name: tool.name, description: '', parameters: { type: 'object' },
-    })),
   }
-  const filtered = await listeners.get('system-prompt/assemble')(assembly, { agent }, async () => assembly)
-  assert.deepEqual(filtered.tools.map((tool) => tool.name).sort(), sorted([...BOOTSTRAP, 'read']))
+  // DSH 0.3: PromptPresentation is { sections, contexts, variables }; assemble()
+  // ignores any `tools` returned by the waterfall, so the hook delegates unchanged.
+  const result = await listeners.get('system-prompt/assemble')(assembly, { agent }, async () => assembly)
+  assert.equal(result, assembly)
 })

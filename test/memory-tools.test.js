@@ -181,7 +181,8 @@ test('the exec-count digest suggestion fires once per remote session, gated by c
       session: { id: 'agent-1', header: { cwd: mirror } },
       inbox: { prepend: (slot, msg) => injected.push({ slot, msg }) },
     }
-    const fire = () => { for (const fn of host.listeners.get('tools/result') || []) fn({ name: 'rw_exec' }, { name: 'rw_exec', agent }) }
+    // DSH 0.3 tools/result: (exec, result); the agent rides on exec.
+    const fire = () => { for (const fn of host.listeners.get('tools/result') || []) fn({ name: 'rw_exec', agent }, {}) }
 
     fire()
     assert.equal(injected.length, 0, 'below the threshold')
