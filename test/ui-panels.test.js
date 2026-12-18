@@ -42,7 +42,6 @@ function stubFetch({ machines = [MACHINE], currentId = '', overrides = {} } = {}
     }
     if (u.includes('/dsh-remote/machines')) return reply({ machines, currentId })
     if (u.includes('/dsh-remote/audit')) return reply({ ok: true, auditEnabled: false, lines: [] })
-    if (u.includes('/dsh-remote/web-attach')) return reply({ ok: true, attach: null, attaches: [], deploys: [], deploy: null })
     if (u.includes('/dsh-remote/update-check')) return reply({ ok: true, current: '9.9.9', latest: '9.9.9', updateAvailable: false, updateMode: 'off' })
     return reply({ ok: true })
   }

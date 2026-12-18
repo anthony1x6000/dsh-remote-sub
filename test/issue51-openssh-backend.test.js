@@ -16,7 +16,7 @@
 //     be off when it does (BatchMode forbids every prompt, askpass included —
 //     measured on a real host).
 //   • the two backends must present ONE identical surface, since every caller
-//     (sync/search/routes/web-attach) is written against it.
+//     (sync/search/routes) is written against it.
 //   • the ActivePool facade must switch delegate class with the machine while
 //     KEEPING the hooks the plugin assigned once at startup.
 import { test } from 'node:test'

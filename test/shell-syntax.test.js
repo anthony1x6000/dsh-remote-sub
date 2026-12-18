@@ -1,11 +1,10 @@
 // POSIX syntax gate for the shell command builders.
 //
-// `buildLaunchCommand` joins statements with '; ', and the `do` keyword must be
+// Generated shell joins statements with '; ', and the `do` keyword must be
 // glued to the first command of its loop body — emitted as its own element it
 // produced a literal `do;`, a POSIX syntax error. Unit tests that only assert on
-// the string were perfectly happy with it; the equivalent hand-written script
-// worked, so nothing looked wrong until the first real run of the feature, where
-// EVERY attach failed with "syntax error near unexpected token `;'".
+// the string were happy with it; the equivalent hand-written script worked, so
+// nothing looked wrong until a real run failed with a syntax error.
 //
 // Node cannot parse shell, so this shells out to a real POSIX `sh -n` (syntax
 // check only, never executed). It is skipped with an explicit reason when no
@@ -13,15 +12,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { buildLaunchCommand, buildStopCommand } from '../lib/web-attach.js'
 import { launcherSource, writeTermSecretHelpers } from '../lib/remote-shell.js'
 import remoteShellChild from '../lib/remote-shell-child.cjs'
-import posixShell from '../lib/posix-shell.cjs'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-
-const { posixViaSh } = posixShell
 
 /** A `sh` we can ask to syntax-check, or null when the host has none. */
 function findSh() {
@@ -55,41 +50,12 @@ function syntaxError(shBin, command) {
   }
 }
 
-test('buildLaunchCommand emits POSIX-valid shell', (t) => {
-  if (!sh) return t.skip('no POSIX sh on this host; cannot syntax-check the remote command')
-  const cases = [
-    { command: 'dsh', profile: 'web', logPath: '.log-a' },
-    { command: '/tmp/private prefix/dsh', profile: 'web', logPath: '.log-b', dshHome: '/tmp/home' },
-    { command: 'dsh', profile: 'web', logPath: '.log-c', remotePort: 42080, waitSeconds: 5 },
-    { command: 'dsh', profile: 'web', logPath: '.log-d', waitSeconds: 300 },
-  ]
-  for (const spec of cases) {
-    const err = syntaxError(sh, buildLaunchCommand(spec))
-    assert.equal(err, null, `invalid shell for ${JSON.stringify(spec)}:\n${err}`)
-  }
-})
-
-test('buildStopCommand emits POSIX-valid shell', (t) => {
-  if (!sh) return t.skip('no POSIX sh on this host; cannot syntax-check the remote command')
-  for (const cmd of [buildStopCommand(1234), buildStopCommand(1234, '.dsh-remote-web-x.log'), buildStopCommand(0)]) {
-    const err = syntaxError(sh, cmd)
-    assert.equal(err, null, `invalid shell: ${cmd}\n${err}`)
-  }
-})
-
 // Issue #111: the login shell may be fish/csh, so the FINAL sh -c wrapper (not
 // only the inner builders) is what must survive a real parser. Quote-hostile
 // paths exercise the nested close/escape/reopen quoting boundary.
 test('issue #111: final sh -c commands are POSIX-valid, including quoted paths', (t) => {
   if (!sh) return t.skip('no POSIX sh on this host; cannot syntax-check the sh -c boundary')
-  const launch = buildLaunchCommand({
-    command: '/tmp/private prefix/dsh', profile: 'web', logPath: '.log-issue111', dshHome: '/tmp/home',
-  })
-  const commands = [
-    posixViaSh(launch),
-    posixViaSh(buildStopCommand(1234, '.dsh-remote-web-issue111.log')),
-    ...['', '~/my proj', '/srv/my proj', "/srv/it's", '/srv/$dollar/`backtick`/"double"'].map((p) => remoteShellChild.remoteCommand(p)),
-  ]
+  const commands = ['', '~/my proj', '/srv/my proj', "/srv/it's", '/srv/$dollar/`backtick`/"double"'].map((p) => remoteShellChild.remoteCommand(p))
   for (const cmd of commands) {
     assert.match(cmd, /^sh -c '/, 'the generated command must cross through one explicit sh')
     const err = syntaxError(sh, cmd)

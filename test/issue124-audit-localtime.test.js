@@ -17,7 +17,6 @@ function stub() {
     if (u.includes('/dsh-remote/audit')) return reply({ ok: true, auditEnabled: true, lines: [KNOWN_LINE, PLAIN_LINE], file: '/x/audit.log' })
     if (u.includes('/dsh-remote/machines')) return reply({ machines: [], currentId: '' })
     if (u.includes('/dsh-remote/ssh-config')) return reply({ ok: true, present: false, entries: [] })
-    if (u.includes('/dsh-remote/web-attach')) return reply({ ok: true, attach: null, attaches: [], deploys: [] })
     if (u.includes('/dsh-remote/update-check')) return reply({ ok: true, current: '9.9.9', latest: '9.9.9', updateAvailable: false, updateMode: 'off' })
     return reply({ ok: true })
   }

@@ -82,7 +82,7 @@ function makeHalfUpdatedInstall() {
   mkdirSync(path.join(pkgDir, 'lib'), { recursive: true })
   writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'dsh-remote', version: '0.2.0' }))
   // main.js statically imports ./helper.js — which is MISSING. Importing it
-  // fails with ERR_MODULE_NOT_FOUND exactly like web-attach.js → posix-shell.cjs.
+  // fails with ERR_MODULE_NOT_FOUND exactly like any module → cjs sibling.
   writeFileSync(path.join(pkgDir, 'lib', 'main.js'), "export { answer } from './helper.js'\n")
   return pkgDir
 }

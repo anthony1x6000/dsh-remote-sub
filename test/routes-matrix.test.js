@@ -43,9 +43,6 @@ const ROUTES = [
   // ssh-config serves POST too (open/reveal the file on the host). A body path
   // is ignored; the wrong-method probe uses DELETE so the 405 branch still runs.
   { path: '/dsh-remote/ssh-config', allow: ['GET', 'POST'], body: true },
-  // web-attach dispatches on `req.method === 'GET'` and treats anything else as an
-  // action POST, so there is no 405 branch to assert.
-  { path: '/dsh-remote/web-attach', allow: ['GET', 'POST'], body: true, noMethodGuard: true },
   { path: '/dsh-remote/home', allow: ['POST'], body: true, softFail: true },
   { path: '/dsh-remote/update-check', allow: ['GET'] },
   { path: '/dsh-remote/update-apply', allow: ['POST'], body: true },

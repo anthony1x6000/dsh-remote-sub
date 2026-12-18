@@ -46,7 +46,6 @@ const SAFE_CALLS = [
   { path: '/dsh-remote/audit', method: 'GET' },
   { path: '/dsh-remote/tasks', method: 'GET' },
   { path: '/dsh-remote/update-check', method: 'GET' },
-  { path: '/dsh-remote/web-attach', method: 'GET' },
   { path: '/dsh-remote/term/list', method: 'GET' },
   { path: '/dsh-remote/current', body: { id: MACHINE.id } },
   { path: '/dsh-remote/test-connect', body: { id: MACHINE.id, host: MACHINE.host, username: 'root', password: '' } },

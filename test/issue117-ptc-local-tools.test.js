@@ -19,7 +19,7 @@ import { createScope } from '@deepseek-ai/dsh-scope'
 
 const BOOTSTRAP = ['rw_connect', 'rw_machines', 'rw_pick_workspace']
 const ALL_RW = [
-  'rw_append', 'rw_connect', 'rw_disconnect', 'rw_download', 'rw_dsh_install', 'rw_edit',
+  'rw_append', 'rw_connect', 'rw_disconnect', 'rw_download', 'rw_edit',
   'rw_environment', 'rw_exec', 'rw_info', 'rw_list_dir', 'rw_machines',
   'rw_memory_export', 'rw_memory_list', 'rw_memory_peer', 'rw_memory_search', 'rw_memory_write',
   'rw_mkdir', 'rw_move', 'rw_pick_workspace', 'rw_push', 'rw_read_file',

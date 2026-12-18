@@ -37,7 +37,6 @@ function stub({ machines = [MACHINE], currentId = '' } = {}) {
     }
     if (u.includes('/dsh-remote/test-connect')) return reply({ ok: true, latencyMs: 20, host: '10.0.0.7', user: 'root' })
     if (u.includes('/dsh-remote/audit')) return reply({ ok: true, auditEnabled: false, lines: [] })
-    if (u.includes('/dsh-remote/web-attach')) return reply({ ok: true, attach: null, attaches: [], deploys: [] })
     if (u.includes('/dsh-remote/update-check')) return reply({ ok: true, current: '9.9.9', latest: '9.9.9', updateAvailable: false, updateMode: 'off' })
     return reply({ ok: true })
   }

@@ -131,7 +131,7 @@ test('applyUpdate installs the tarball and marks the version', async () => {
 })
 
 test('applyUpdate installs .cjs helpers and nested lib files', async () => {
-  // ★ 回归：0.8.92 给 web-attach.js 加了 `import './posix-shell.cjs'`，而更新器
+  // ★ 回归：插件给一个模块加了 `import './posix-shell.cjs'`，而更新器
   // 只复制顶层 `lib/*.js` 且跳过子目录。自动更新落盘后，下次启动 import 就抛
   // ERR_MODULE_NOT_FOUND，整个插件一条 entry 都激活不了（0.8.92 实测）。
   const dir = makeInstall()
