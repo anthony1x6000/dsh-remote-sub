@@ -280,7 +280,10 @@ test('the prompt section survives an offline machine and simply omits the index'
     assert.match(text1, /Tailscale SSH check: expected re-auth/)
     assert.match(text1, /login\.tailscale\.com\/a\/\.\.\./)
     assert.match(text1, /wait approve, retry/)
-    assert.ok(text1.length < 600, 'remote prompt must stay terse; it is injected every turn')
+    // Temp-directory length differs by platform (macOS/Windows mirrors are much
+    // longer than Linux's), so measure the fixed instructions without the
+    // mirror path that the prompt must also name.
+    assert.ok(text1.replace(mirrorDir, '<mirror>').length < 550, 'remote prompt must stay terse; it is injected every turn')
     assert.doesNotMatch(text1, /Remote instruction files/, 'no index while the scan has not completed')
     // Give the (failing) background scan a moment, then re-assemble: still no
     // index, and the negative cache keeps it fast and quiet.
