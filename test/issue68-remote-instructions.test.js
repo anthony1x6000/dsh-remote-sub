@@ -270,7 +270,17 @@ test('the prompt section survives an offline machine and simply omits the index'
     assert.match(text1, /lucas@127\.0\.0\.11/)
     assert.ok(text1.includes(mirrorDir), 'prompt section should name the local mirror directory so the model recognizes its cwd')
     assert.match(text1, /rw_download/, 'prompt section should mention rw_download for fetching individual remote files')
-    assert.ok(text1.length < 1300, 'remote prompt must stay terse; it is injected every turn')
+    assert.match(text1, /rw_\* paths: workspace-relative or absolute/)
+    assert.match(text1, /`@path` = path under root/)
+    assert.match(text1, /Local built-ins see only local mirror/)
+    assert.match(text1, /empty until rw_sync/)
+    assert.match(text1, /Native writes refused/)
+    assert.match(text1, /verify via rw_read_file \/ rw_stat/)
+    assert.match(text1, /run_code\/PTC raw IO is local/)
+    assert.match(text1, /Tailscale SSH check: expected re-auth/)
+    assert.match(text1, /login\.tailscale\.com\/a\/\.\.\./)
+    assert.match(text1, /wait approve, retry/)
+    assert.ok(text1.length < 600, 'remote prompt must stay terse; it is injected every turn')
     assert.doesNotMatch(text1, /Remote instruction files/, 'no index while the scan has not completed')
     // Give the (failing) background scan a moment, then re-assemble: still no
     // index, and the negative cache keeps it fast and quiet.
