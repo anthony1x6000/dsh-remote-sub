@@ -88,8 +88,6 @@ test('the full reference retains the paired detailed sections', () => {
     ['1.0.1 升级修复', '1.0.1 upgrade fixes'],
     ['安装', 'Install'],
     ['快速上手', 'Quick start'],
-    ['在本地打开远程机器上的 DSH 界面', 'Open a remote machine\'s DSH Web UI locally'],
-    ['在 TUI（dsh-tui）里使用', 'Use it from the TUI (dsh-tui)'],
     ['可选：CLI 默认机', 'CLI defaults (optional)'],
     ['常用命令（安装 / 查看 / 启动）', 'CLI quick reference'],
     ['开发（沙箱优先，勿改产品）', 'Development (sandbox, not product)'],
@@ -146,8 +144,7 @@ test('the READMEs carry no telemetry section', () => {
   // 这条守卫把"移除"钉住，防止它被重新加回来——历史上一度有两份（英文版还被
   // 误插过整段中文），正是那种漂移让这节越来越长。
   //
-  // 注意：这**不是**在否认遥测存在。插件仍会发送匿名心跳，实现与隐私边界在
-  // lib/telemetry.js 的顶部注释里（那里才是改动者该读的地方）。
+  // 该功能已经整体移除；这条守卫防止说明文字被重新加回来。
   for (const [name, src] of [['README.md', zh], ['README.en.md', en]]) {
     assert.doesNotMatch(src, /^##\s*数据采集\s*\/\s*遥测\s*$/m, `${name} must not carry a telemetry section`)
     assert.doesNotMatch(src, /^##\s*Data collection\s*\/\s*telemetry\s*$/m, `${name} must not carry a telemetry section`)
@@ -207,6 +204,6 @@ test('the overview retains the original project badges, community links and cont
   for (const [overview, reference] of [[zh, referenceZh], [en, referenceEn]]) {
     assert.deepEqual(badges(overview), badges(reference), 'version, download, license and topic badges must remain visible')
     assert.deepEqual(avatars(overview), avatars(reference), 'the existing contributor wall must remain on the overview')
-    for (const link of ['https://flymysql.github.io/dsh-remote/stats/', 'https://gitpull.cn', 'https://github.com/topics/dsh-plugin']) assert.ok(overview.includes(link))
+    for (const link of ['https://gitpull.cn', 'https://github.com/topics/dsh-plugin']) assert.ok(overview.includes(link))
   }
 })

@@ -216,7 +216,7 @@ test('rw_search declares a usable timeoutMs and the budget arguments', async () 
   //   ② 真实的 DSH_HOME 注册表里若存着「当前机器」，启动恢复会**真的 SSH 拨号**
   //      过去——连上后是 keepalive 长连接，进程的事件循环永远不清闲
   //      （实测：本机 `node --test test/search-cancel.test.js` 全部用例通过后
-  //      进程仍存活 10 分钟以上）。同类事故的既有教训见 setup-telemetry-off.mjs。
+  //      进程仍存活 10 分钟以上）。同类事故的既有教训见 setup-isolated.mjs。
   resolved.updateMode = 'off'
   const fakeHome = mkdtempSync(path.join(tmpdir(), 'dsh-remote-sc-home-'))
   const fakeDsh = mkdtempSync(path.join(tmpdir(), 'dsh-remote-sc-dsh-'))

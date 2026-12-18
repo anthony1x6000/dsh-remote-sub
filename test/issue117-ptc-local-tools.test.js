@@ -22,7 +22,7 @@ const ALL_RW = [
   'rw_append', 'rw_connect', 'rw_disconnect', 'rw_download', 'rw_edit',
   'rw_environment', 'rw_exec', 'rw_info', 'rw_list_dir', 'rw_machines',
   'rw_mkdir', 'rw_move', 'rw_pick_workspace', 'rw_push', 'rw_read_file',
-  'rw_remove', 'rw_search', 'rw_stat', 'rw_studio', 'rw_sync', 'rw_upload', 'rw_write_file',
+  'rw_remove', 'rw_search', 'rw_stat', 'rw_sync', 'rw_upload', 'rw_write_file',
 ]
 
 const CONFIG = {
@@ -31,7 +31,7 @@ const CONFIG = {
   maxOutputChars: 10000, maxFileBytes: 100000, hostKeyMode: 'off',
   useAgent: false, keyboardInteractive: false, autoPush: false, auditLog: false,
   encoding: 'utf-8', updateMode: 'off', updateCheckIntervalMs: 60000,
-  telemetry: false, localTools: 'bootstrap',
+  localTools: 'bootstrap',
 }
 
 const textOut = {

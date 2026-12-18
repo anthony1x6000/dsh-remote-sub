@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 root = Path('.')
-SRC_FILES = ['README.md', 'README.en.md', 'docs/index.html', 'docs/stats/index.html', 'screenshots.json']
+SRC_FILES = ['README.md', 'README.en.md', 'docs/index.html', 'screenshots.json']
 
 # 引用形式: ![alt](path) / <img src="path"> / JSON 数组里的字符串
 PATTERNS = [

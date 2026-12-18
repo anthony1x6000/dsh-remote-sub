@@ -443,7 +443,7 @@ test('upsertMachine add then update: disk state, omit-keeps-old semantics, curre
     ))
 
     // `group` is the contract's name for the registry's `environment` column:
-    // a TUI form write must land there, and reads must project it back.
+    // a settings-form write must land there, and reads must project it back.
     const grouped = await api.upsertMachine({ id, host: '10.0.0.5', group: 'prod-east' })
     assert.equal(grouped.machine.group, 'prod-east')
     assert.equal(host.readMachines().find((m) => m.id === id).environment, 'prod-east')

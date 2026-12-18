@@ -42,9 +42,8 @@ while ((m = regRe.exec(src))) {
   }
 }
 // A registration whose name is a CONSTANT (`name: COMMAND_NAME`) is invisible to
-// the literal regex above — the TUI layer registers exactly that way, so pin the
-// exported constant itself. Scene ids share the kebab-case shape the host
-// enforces, so the same charset is required for both.
+// the literal regex above, so pin an exported constant itself. Scene ids share
+// the kebab-case shape the host enforces, so the same charset is required for both.
 const CONSTANT_NAME = /export const (?:COMMAND_NAME|SCENE_ID) = '([^']+)'/g
 const SCENE_NAME = /^[a-z][a-z0-9-]*$/u
 for (const { file: cf, src: cs } of libSrc) {

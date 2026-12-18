@@ -87,11 +87,11 @@ jobs:
         if: matrix.dsh == '0.2.3-alpha.4' || matrix.dsh == '0.3.0-rc.1' || matrix.dsh == '0.3.0-rc.2' || matrix.dsh == '0.3.0-rc.3'
         env:
           IT_DSH_MODULES: ${{ runner.temp }}/agent-host/node_modules
-        run: node --import ./test/setup-telemetry-off.mjs --test --test-timeout=40000 test/compat.test.js
+        run: node --import ./test/setup-isolated.mjs --test --test-timeout=40000 test/compat.test.js
       - name: Test real agent, SSH and compiler
         env:
           IT_DSH_MODULES: ${{ runner.temp }}/agent-host/node_modules
-        run: node --import ./test/setup-telemetry-off.mjs --test --test-timeout=40000 test/it-agent-workspace.test.js
+        run: node --import ./test/setup-isolated.mjs --test --test-timeout=40000 test/it-agent-workspace.test.js
       - name: Test actual Web conversation and remote diagnostics
         env:
           IT_DSH_MODULES: ${{ runner.temp }}/agent-host/node_modules

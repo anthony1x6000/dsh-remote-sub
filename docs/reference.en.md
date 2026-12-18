@@ -2,7 +2,7 @@
 
 # dsh-remote detailed reference
 
-Tools, configuration, remote interfaces, TUI, troubleshooting and contributor credits are retained here. Start with the [overview](../README.en.md) for everyday use.
+Tools, configuration, troubleshooting and contributor credits are retained here. Start with the [overview](../README.en.md) for everyday use.
 
 [Tools and features](#features) · [Configuration](#configuration) · [Troubleshooting](#faq--troubleshooting) · [Compatibility](#dsh-version-compatibility)
 
@@ -18,7 +18,7 @@ Tools, configuration, remote interfaces, TUI, troubleshooting and contributor cr
 [![license](https://img.shields.io/github/license/flymysql/dsh-remote)](https://github.com/flymysql/dsh-remote/blob/main/LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-7a3ef3)](https://github.com/topics/dsh-plugin)
 
-Maintained by [@flymysql](https://github.com/flymysql) · [Homepage](https://flymysql.github.io/dsh-remote/) · [Usage stats](https://flymysql.github.io/dsh-remote/stats/) · [Blog](https://gitpull.cn) · [Discussions](https://github.com/flymysql/dsh-remote/discussions) · [Issues](https://github.com/flymysql/dsh-remote/issues) · [中文说明](https://github.com/flymysql/dsh-remote/blob/main/README.md)
+Maintained by [@flymysql](https://github.com/flymysql) · [Homepage](https://flymysql.github.io/dsh-remote/) · [Blog](https://gitpull.cn) · [Discussions](https://github.com/flymysql/dsh-remote/discussions) · [Issues](https://github.com/flymysql/dsh-remote/issues) · [中文说明](https://github.com/flymysql/dsh-remote/blob/main/README.md)
 
 ![dsh-remote — make any SSH machine a real DSH workspace](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/cover.png)
 
@@ -28,15 +28,13 @@ Manage several SSH machines, then pick a **remote workspace** (or a **local** on
 
 The harness Web UI intentionally binds `127.0.0.1` (the CLI rejects `--host 0.0.0.0` for safety). This plugin goes the other way: **you connect out** to the machines you maintain, pick a workspace, and work in it through the normal DSH workspace + agent fs flows — no changes to `dsh-workspace` or the harness core.
 
-It works the other way too: **you can open the remote machine's own DSH Web UI as a page in your local browser** — again without exposing any port on the remote. The remote dsh must be installed by you (the plugin no longer installs it).
-
 ## 1.0 workspace experience
 
 Search and reopen recent remote projects directly. The explorer keeps session context and files use native tabs. Agent command cards show actual exit codes, duration and compiler diagnostics; a diagnostic opens the remote file at the reported line. Files support search, wrapping, Markdown preview and save shortcuts. Reopening a file revalidates changes made by the agent.
 
 Unsaved drafts remain in page memory, with an unload warning; browser crashes or forced termination can still lose them. The file pane accesses the remote host directly. Mirrors update through `rw_sync` / `rw_push`, or explicitly enabled autoPush. A completed sync describes that operation, not continuous equality.
 
-The new interface primarily targets DSH Web 0.2.x; DSH 0.2.2 requires Node.js ≥24.9. Older hosts use the available fallback interfaces. Manual tools can invoke language servers and LLDB or GDB installed on the remote host. The plugin does not host extensions. The Git panel is read-only. Confirm write operations in the remote workspace tools.
+The new interface primarily targets DSH Web 0.2.x; DSH 0.2.2 requires Node.js ≥24.9. Older hosts use the available fallback interfaces. The plugin does not host extensions. The Git panel is read-only. Confirm write operations in the remote workspace tools.
 
 
 ---
@@ -98,20 +96,17 @@ DSH 0.2.0-rc.2 does not persist presentation metadata for PTC subcalls, so edit 
 
 The rest:
 
-- **29 model tools** (listed so they can be copied or searched): `rw_studio`, `rw_environment`, `rw_info`, `rw_connect`, `rw_machines`, `rw_pick_workspace`, `rw_list_dir`, `rw_stat`, `rw_read_file`, `rw_write_file`, `rw_edit`, `rw_append`, `rw_mkdir`, `rw_remove`, `rw_move`, `rw_exec`, `rw_search`, `rw_download`, `rw_upload`, `rw_dsh_install`, `rw_sync`, `rw_push`, `rw_forward`, `rw_disconnect`, `rw_memory_write`, `rw_memory_search`, `rw_memory_list`, `rw_memory_export`, `rw_memory_peer`.
+- **21 model tools** (listed so they can be copied or searched): `rw_environment`, `rw_info`, `rw_connect`, `rw_machines`, `rw_pick_workspace`, `rw_list_dir`, `rw_stat`, `rw_read_file`, `rw_write_file`, `rw_edit`, `rw_append`, `rw_mkdir`, `rw_remove`, `rw_move`, `rw_exec`, `rw_search`, `rw_download`, `rw_upload`, `rw_sync`, `rw_push`, `rw_disconnect`.
 - **Tell local and remote Sessions apart in the sidebar** (`0.8.43+`) — a remote Session row carries a **green dot** and its hover card names `user@host:port` plus the remote path; opening it also shows a host chip in the conversation header (a local Session shows neither). A Session counts as remote only when its cwd sits inside a `$DSH_HOME/remote-workspaces/…` mirror, so a machine that is merely saved never labels a local Session.
 - **A terminal in a remote Session opens on the remote host out of the box** (`0.8.75+`) — the shell menu's **remote ssh** entry routes by cwd (a mirror cwd → ssh into the remote workspace; anything else → transparent local-shell fallback), and it is the **default shell** whenever neither the host nor you picked one. Saved passwords are answered through the local credential bridge (`0.8.81+`, including OS-keychain ones) — no more `password:` prompt every time a terminal opens.
 - **Remote file previews have line numbers and syntax highlighting** (`0.8.86+`) — code files render through the host's own Shiki engine, and chat links carrying `file:line` (or `#L<n>`) land on that line with a flash.
 - **Remote project skills need no prior sync** (issue #120) — `.dsh/skills` and `.agents/skills` on a remote workspace appear in the DSH skill catalog, including directory bundles and top-level Markdown files; full bodies load over SFTP on demand, and the remote candidate wins a same-named stale mirror copy. Resolve adjacent resources with `rw_list_dir` / `rw_read_file`. Writes, pushes and autoPush invalidate the catalog immediately; background/external edits are covered by a five-minute **invalidate-only** timer that performs no SFTP traffic of its own. Ordinary local Sessions keep the host's original skill discovery.
-- **Shared memories across sessions, workspaces and machines** — a LOCAL hub (default `$DSH_HOME/remote-memory`, append-only Markdown entries) makes anything a session learned instantly recallable in the next one: a remote session starts with the project's/machine's recent memories auto-injected, and `rw_memory_write` / `rw_memory_search` / `rw_memory_list` read/write on demand. The project identity is machine-independent (a `.dsh-memory/project.json` declaration in the workspace > a normalized git remote > a path-hash fallback), so a project memory written from machine A is visible the moment machine B opens the same project. Writes pass a credential red line first (memories get synced and shared — secrets are always refused); machine-scope entries stay on this host by default. Optional sync: `memory.gitRemote` turns the hub into a git repo (multiple local hosts share it; entries are immutable, so merges are always a union); `rw_memory_peer` pushes/pulls over SFTP with a remote autonomous agent's `~/.dsh/memory` (union merge); `rw_memory_export` renders the project's memories into a portable `.dsh/MEMORY.md` inside the workspace.
-- **Open a remote machine's DSH Web UI locally** (`0.8.36+`) — nothing has to be exposed on the remote: the plugin SSHes out, starts a `dsh web` there that binds **`127.0.0.1` only**, and tunnels its port back to a loopback port on this machine. The URL carries a one-time login token, consumed once by a redirect.
 - **The audit log opens locally** — preview recent entries in the panel, or use 「打开日志文件」/「在文件夹中显示」 to open the log with a local program (the log lives on the DSH host, so a browser cannot open it).
 - **Cross-platform remotes** — all file access is SFTP-protocol-level (no POSIX shell), so Linux/macOS/Windows remotes all work.
 - **Windows remotes** — the platform is auto-detected and commands go through `bash -s` over stdin, so quoting and backslash escaping are never an issue (`config.shell` can pin a path or `native` disables wrapping); `C:\Users\dev` and `/c/Users/dev` are both accepted.
 - **Async long tasks** — `rw_sync`/`rw_push` with `async: true` return a `taskId` with progress/result/cancel.
 - **Data lives under the harness home** — machines and mirrors follow `$DSH_HOME`; pre-0.6 data migrates automatically on first run.
 - **No `dsh-workspace` core changes** — everything ships as a normal plugin.
-- **Pages in the terminal UI too (dsh-tui)** — `/dsh-remote` opens a server management page (add/edit/delete, connect, browse remote directories; press `w` there to set the current directory as a workspace), and the new-workspace picker can list remote project directories directly — again without patching dsh-tui. See "Use it from the TUI" below.
 
 ## 1.0.1 upgrade fixes
 
@@ -167,87 +162,9 @@ Since **v0.8.18** it installs and mounts only itself; the Web sidebar ([dsh-bett
 
 1. **Configure hosts** — Settings → Remote workspaces lists SSH config entries and saved hosts. Opening the page, refreshing the list and registry polling only read local configuration and never log in over SSH. To check a host, click **Test connection** on its row: each click runs one connection test for that host and shows its duration. Checks do not select a host, open a folder or change any workspace. Add Host blocks with **Edit SSH config**, then **Refresh**. Saved hosts provide credential and connection editing through their actions menu.
 2. **Create a remote workspace** — use the sidebar Add workspace flow, choose a host and remote folder, or reopen a recent project. Confirmation creates or reuses the local mirror and opens it through the host. Each workspace binds its own host, so multiple remote hosts work in parallel; settings have no global active-host selector. Local projects use the system folder chooser or built-in browser.
-3. **Work with the agent** — treat it like any workspace: `rw_read_file` / `rw_write_file` / `rw_edit` / `rw_exec` / `rw_search` / `rw_sync` / `rw_push` / `rw_forward` (full list above).
+3. **Work with the agent** — treat it like any workspace: `rw_read_file` / `rw_write_file` / `rw_edit` / `rw_exec` / `rw_search` / `rw_sync` / `rw_push` (full list above).
 
 > **Remote context is session-scoped:** the "Remote workspace" system-prompt section appears only when the current session's workspace is a remote mirror; local sessions are unaffected and the model will not call `rw_*` on its own.
-
-## Open a remote machine's DSH Web UI locally
-
-The `dsh web` running on a remote machine can also be opened **as a page on this machine** (issue #46). The direction stays "this machine dials out":
-
-> **The remote opens no port.** DSH deliberately refuses `--host 0.0.0.0` (it would put remote
-> code execution on the network), so the correct shape is: SSH out, start a `dsh web` on the remote
-> that listens on **127.0.0.1 only**, and carry its port back over the SSH connection to a loopback
-> port here.
-
-Usage: Settings → Remote workspaces → **"Remote DSH Web UI"** → pick a machine → **Connect & open**.
-A new tab opens showing that remote machine's full DSH interface (chat, tool tree, settings).
-
-- The URL looks like `http://127.0.0.1:3088/?token=…`. That token is a one-time credential the remote
-  process prints at startup and is used once, on this machine, by that redirect: DSH exchanges it for a
-  30-day signed cookie and lands on a clean `/`. **Do not share that tokenized URL.**
-- "Disconnect" only closes the tunnel and deliberately does **not** kill the remote process (it may be
-  an instance you use elsewhere). "Disconnect & stop remote" also ends the process — but only one this
-  plugin started.
-- If the remote already runs an interface (for example one you started in a terminal), pick the machine
-  and paste its `http://127.0.0.1:<port>/?token=…` into the field, then "Attach to running instance" —
-  no second instance will be started.
-- For a **boot-start / resident remote DSH**, manual pasting is unnecessary: configure
-  `webAttachDiscoverCommand` on the machine card → "Advanced" → "Discover command" (per machine only;
-  empty keeps the historical always-spawn behaviour). Before "Connect & open", the plugin runs this command
-  on the remote and takes the last `http(s)://…` line with a valid port and token. If that address answers
-  a health probe, the resident instance is reused: no second process is spawned, and disconnect never stops
-  it. Empty output, a failing command, an 8-second timeout, or a failed health probe all fall back to the
-  normal launch, with the reason shown in the UI. Raw discovery output and its token never enter the audit log.
-
-  Have the resident instance's startup script save its launch URL in `$HOME/.dsh-web-url` (on Windows,
-  `%USERPROFILE%\.dsh-web-url`). The file contains one line, `http://127.0.0.1:<port>/?token=…`; then use
-  the command appropriate for that remote:
-
-  ```bash
-  # Linux / macOS (sh / bash)
-  cat "$HOME/.dsh-web-url" 2>/dev/null
-
-  # Windows remote (PowerShell; works with cmd or PowerShell as the SSH login shell)
-  powershell -NoProfile -Command "Get-Content $env:USERPROFILE\.dsh-web-url -ErrorAction SilentlyContinue"
-  ```
-
-  The discover command runs verbatim in the remote **login shell** — the plugin does not rewrite it as a
-  POSIX command — so Windows remotes can use PowerShell directly. A missing file produces empty output and
-  the plugin starts a fresh instance as before.
-- When the remote `dsh` is not on the SSH login PATH, point `webAttachCommand` at its absolute path; to
-  keep an attached instance out of the remote user's own sessions and settings, point `webAttachDshHome`
-  at a scratch directory. This is **per machine**: Settings → Remote workspace → the machine card →
-  expand "Advanced" → "Remote dsh command" (e.g.
-  `/home/you/.nvm/versions/node/v22.19.0/bin/node /home/you/.dsh-remote/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js`).
-  Empty falls back to the global `webAttachCommand`.
-- The tunnel follows the SSH connection: when it drops, the UI shows "Disconnected" and the local DSH
-  process is **not** affected. After the pool reconnects the plugin re-resolves the remote port (restarting
-  the remote process it started, if that one died), so hitting "Reconnect" is enough to carry on.
-- The remote node must be **≥ 20.12** (booting dsh needs `parseEnv` from `node:util`, which only exists
-  from 20.12). On an older node npm only warns (EBADENGINE) and installs anyway, and the crash arrives
-  later as `does not provide an export named 'parseEnv'` — check the version before you install.
-
-## Use it from the TUI (dsh-tui)
-
-The plugin ships a TUI adaptation layer: once installed into a `dsh-tui` profile, the same
-machine registry, SSH pool and remote workspaces work in the terminal UI — **without patching
-dsh-tui itself** (everything registers through its plugin seams).
-
-```bash
-# On a machine that already runs dsh-tui this is the only step; a local checkout works too
-dsh plugin --profile dsh-tui add dsh-remote
-# or: dsh plugin --profile dsh-tui add /path/to/dsh-remote
-```
-
-Restart dsh-tui afterwards. What you get:
-
-- `/dsh-remote` — a full-screen server page (add/edit/delete, connect, probe, browse, set-as-workspace, cleanup);
-- the `/workspace` picker lists remote projects directly (or go straight: `dshremote://<machine>/<path>`);
-- the status bar names the current remote machine (remote Sessions only; hover for details).
-
-Web profiles are unaffected: without the terminal seams the layer stays off, silently. Keymap,
-cleanup semantics, the host-API contract and the limits live in **[docs/tui.md](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/tui.md)** (Chinese).
 
 ## CLI defaults (optional)
 
@@ -350,22 +267,11 @@ Deploying to a product profile is a separate, explicit action (`./sync.sh`) for 
 | `updateMode` | string | `auto` | self-update behaviour: `auto` checks npm on load, when enabled and every 30 minutes and applies a newer release; `manual` only checks when asked; `off` disables checks. **Default changed to `auto` in 0.8.27** — safe because 0.8.24 added the host-half hot swap |
 | `updateCheckIntervalMs` | int | 1800000 (30 min) | how often `auto` mode checks npm (floor 60000) |
 | `updateAutoReload` | bool | `true` | hot-swap the host half after an update lands; `false` defers it to the next process start and the panel reports `pendingReload` |
-| `webAttachPortStart` | int | `3088` | first local port for the "Remote DSH Web UI" tunnel (later ports are tried when taken; loopback only) |
-| `webAttachCommand` | string | `dsh` | command used to start `dsh web` on the remote; change it when the remote `dsh` is not on the SSH login PATH (also settable per machine under "Advanced" in the settings page, which wins over this default) |
-| `webAttachDshHome` | string | `''` | `DSH_HOME` exported on the remote when attaching; empty reuses the remote user's own harness home |
-| `webAttachWaitSeconds` | int | `45` | how long to wait for a freshly started remote `dsh web` to print its launch token |
-| `localTools` | string | `bootstrap` | which `rw_*` tools a LOCAL session (cwd outside every remote mirror) sees (issue #63): `bootstrap` keeps only the configuration loop `rw_machines`/`rw_connect`/`rw_pick_workspace` (the other 24 either refuse a local session with "this session is LOCAL" or — the rw_memory_* tools — offer only the global pool, so none of them is exposed by default; set `all` if you want memories locally too); `none` hides all `rw_*` (remote setup happens via the settings page only); `all` restores the legacy full surface. REMOTE sessions (cwd inside a mirror) always see everything; an invalid value degrades to `bootstrap` |
-| `telemetry` | bool | `true` | anonymous running-install heartbeat (including background runtimes, not unique people; checked at startup and every 15 minutes, once successful per Asia/Shanghai day, failures retried on the next check; only HMAC pseudonym, version, platform, architecture and Node version, no hosts or projects). `false` disables it (the admin path); the 0.8.78 settings checkbox was removed in 0.8.81 — a previously persisted user opt-out is still honored |
+| `localTools` | string | `bootstrap` | which `rw_*` tools a LOCAL session (cwd outside every remote mirror) sees (issue #63): `bootstrap` keeps only the configuration loop `rw_machines`/`rw_connect`/`rw_pick_workspace` (the other 18 refuse a local session with "this session is LOCAL", so none of them is exposed by default); `none` hides all `rw_*` (remote setup happens via the settings page only); `all` restores the legacy full surface. REMOTE sessions (cwd inside a mirror) always see everything; an invalid value degrades to `bootstrap` |
 | `remoteTerminalDefault` | bool | `true` | make the shell menu's "remote ssh" launcher the terminal's DEFAULT shell when neither the host (`config.shell`) nor the user (a remembered menu choice) has picked one: a session rooted in a remote mirror opens a terminal already sshed into the remote workspace, any other session transparently falls back to a local shell (issue #55); `false` keeps it menu-only |
 | `remoteUserSkillDirs` | string[] | `['.dsh/skills', '.agents/skills']` | also discover user-level skills under the SSH login user's HOME (issue #349): relative entries stay confined to that HOME, absolute paths are explicit opt-in, and `[]` disables HOME-level discovery. An invalid HOME (including `/`) skips only this machine's user roots, never unrelated directories |
 | `persistentPowerShell` | bool | `false` | keep one PowerShell runspace alive on Windows remotes (issue #352): cwd, environment variables and loaded modules persist across `rw_exec`, results use Base64 frames, and timeout/cancel/close reaps the worker. Requires remote `pwsh`; `false` keeps the existing Git Bash/native path |
-| `tui` | bool | `true` | master switch for the TUI (dsh-tui) layer; `false` registers no `/dsh-remote` page, workspace provider or status field |
-| `tuiProviderListRecent` | bool | `true` | list each machine's recent remote projects in the TUI workspace picker |
-| `tuiProviderRecentLimit` | int | `5` | recent remote projects listed per machine (1–20) |
-| `tuiAutoSwitchWorkspace` | bool | `true` | switch the session right after pressing `w` (set as workspace) in the directory browser |
-| `tuiLang` | string | `''` | language of the TUI layer's own copy: `''` = auto (zh, or en when `DSH_TUI_LANG=en`), `zh` / `en` pins it |
-| `memory` | object | — | the shared memory hub (design: docs/design/memory-sharing.md): `enabled` (default `true`); `hubDir` (`''` = `$DSH_HOME/remote-memory`); `gitRemote` (opt-in: sync the hub to a git remote, sharing it across multiple local hosts); `autoSync` (default `true`, pull --rebase + push after writes); `autoRecall` (default `true`, inject recent memories when a remote session starts); `recallLimit` (default 5); `syncMachineScope` (default `false`: machine-scope entries never leave this host); `denyPatterns` (extra credential red-line regexes); `digestSuggestAfter` (after 12 `rw_exec` calls, suggest persisting memories once — 0 disables) |
-| `remoteSandbox` | string | `inherit` | which sandbox semantics remote operations follow (0.8.54+): `inherit` reads the mode the local `ctx.sandboxPolicy` resolved (read-only refuses remote writes/commands/forwards, workspace-write fences remote writes to the workspace root, danger-full-access allows everything); `off` disables the fence (legacy behaviour); an explicit mode name is also accepted. **This is containment, not a security boundary** — deploy hard boundaries on the remote side |
+| `remoteSandbox` | string | `inherit` | which sandbox semantics remote operations follow (0.8.54+): `inherit` reads the mode the local `ctx.sandboxPolicy` resolved (read-only refuses remote writes/commands, workspace-write fences remote writes to the workspace root, danger-full-access allows everything); `off` disables the fence (legacy behaviour); an explicit mode name is also accepted. **This is containment, not a security boundary** — deploy hard boundaries on the remote side |
 | `credentialFallback` | string | `refuse` | what to do when the OS secure store refuses a password (0.8.54+): `refuse` saves no password (the machine is still saved, the UI reports why, and nothing is written to machines.json in plaintext); `plain` restores the legacy plaintext fallback (with a warning). Turning encryption off explicitly (`backend: plain`) is unaffected |
 
 > The authoritative list is the `Config` schema in `lib/index.js`; this table mirrors it.

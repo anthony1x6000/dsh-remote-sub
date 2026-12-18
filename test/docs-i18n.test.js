@@ -9,7 +9,6 @@
 //      工具名写了 4 个不存在的（rw_workspace/rw_list/rw_read/rw_write），
 //      auditLog 的默认值写成 false（真源是 true）。这些正是用户照着做的内容。
 import { test } from 'node:test'
-import { runInNewContext } from 'node:vm'
 import { DEFAULT_EXCLUDED_DIRECTORIES } from '../lib/file-reference.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,7 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..')
 const read = (p) => readFileSync(path.join(root, p), 'utf8')
 
-const PAGES = ['docs/index.html', 'docs/stats/index.html']
+const PAGES = ['docs/index.html']
 
 /** 去掉 <script>/<style>，只留页面骨架（脚本注入的内容不算"骨架是中文"）。 */
 const skeleton = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')
@@ -111,34 +110,11 @@ test('documented rw_* tool names all exist in the plugin', () => {
   assert.deepEqual(missing, [], `pages omit real rw_* tools: ${missing.join(', ')}`)
 })
 
-test('dashboard shows current-day reports, including a real zero, without borrowing old nonzero data', () => {
-  const html = read('docs/stats/index.html')
-  const expression = html.match(/const shown = ([^\n]+)/)?.[1]
-  assert.ok(expression, 'DAU selection must exist')
-  const select = (daily) => runInNewContext(expression, { daily, todayKey: '2026-11-14' })
-  assert.equal(select([{ day: '2026-11-13', dau: 50 }, { day: '2026-11-14', dau: 0 }]).dau, 0)
-  assert.equal(select([{ day: '2026-11-14', dau: 12 }]).dau, 12)
-  assert.equal(select([{ day: '2026-11-12', dau: 50 }, { day: '2026-11-13', dau: 0 }]).day, '2026-11-13')
-  assert.equal(select([]), undefined)
-  assert.match(html, /进行中/, 'dashboard must label an in-progress day')
-})
-
-test('the homepage reads live numbers from the snapshot first', () => {
-  // registry.npmjs.org 在浏览器里可能被拦（实测 Failed to fetch，版本号显示 "—"）。
-  // 因此同源快照必须是主路径，直连只能是兜底。
+test('the homepage reads the current version straight from the registry', () => {
+  // The stats snapshot is gone; the npm registry is now the only live source.
   const home = read('docs/index.html')
-  const snapAt = home.indexOf("fetch('./data/stats.json')")
-  const regAt = home.indexOf("fetch('https://registry.npmjs.org/dsh-remote/latest')")
-  assert.ok(snapAt > -1, 'homepage must read the same-origin snapshot')
-  assert.ok(regAt > snapAt, 'registry refresh follows the snapshot and may not delay the initial value')
-  assert.match(home, /if\(snapshot\.npm\?\.latest\)version\.textContent=snapshot\.npm\.latest/)
-
-})
-
-test('the snapshot generator records npm.latest', () => {
-  // 页面依赖这个字段把版本徽章填上；脚本不写它，兜底分支就永远不会生效。
-  const gen = read('scripts/snapshot-stats.mjs')
-  assert.match(gen, /out\.latest\s*=/, 'snapshot must record npm.latest for the pages to read')
+  assert.match(home, /fetch\('https:\/\/registry\.npmjs\.org\/dsh-remote\/latest'\)/)
+  assert.doesNotMatch(home, /data\/stats\.json/, 'the retired stats snapshot must not be fetched')
 })
 
 test('config defaults shown on the site match the schema', () => {

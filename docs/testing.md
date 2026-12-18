@@ -11,8 +11,8 @@
 | 层次 | 代表模块 | 行覆盖 | 说明 |
 |---|---|---|---|
 | 纯逻辑 | `registry.js` `errors.js` `paths.js` `ignore.js` `search.js` `sshconfig.js` | 95–100% | 好，且大多是真正的断言 |
-| 传输/系统相关 | `pool.js` `openssh.js` `credential.js` `hostkey.js` `forwards.js` | 58–75% | 只覆盖了「连不上」的分支，**成功路径**几乎没测 |
-| **插件主体** | **`lib/index.js`**（34 条路由 + 21 个工具 + 启动/恢复） | **38% 行 / 16% 函数** | 用户点的就是这里 |
+| 传输/系统相关 | `pool.js` `openssh.js` `credential.js` `hostkey.js` | 58–75% | 只覆盖了「连不上」的分支，**成功路径**几乎没测 |
+| **插件主体** | **`lib/index.js`**（47 条路由 + 21 个工具 + 启动/恢复） | **38% 行 / 16% 函数** | 用户点的就是这里 |
 | **浏览器端** | **`lib/client.js`**（3830 行 UI） | **测不到** | 覆盖率工具看不见（字符串 eval），且只有 1 个渲染测试 |
 
 三个缺陷全部落在最后两行：`test-connect` 不合并已保存凭据、`passwordSet` 只认明文、保存后
@@ -37,7 +37,7 @@ fake ctx/temp home），也没有真正的 SSH 服务端（于是所有成功路
 ### `test/harness/fake-ssh.js`——最关键的一块
 
 进程内 ssh2 **服务端**：密码/公钥/keyboard-interactive 认证、`exec`（含 `cmd /c ver`/`uname -s`
-的平台探测语义）、PTY shell、**内存 SFTP 文件系统**、`direct-tcpip`（端口转发）。于是：
+的平台探测语义）、PTY shell、**内存 SFTP 文件系统**、`direct-tcpip`（跳板与代理通道）。于是：
 
 ```js
 const srv = await startFakeSsh({ users: { root: { password: 'pw' } }, fs: { '/home/user/a.txt': 'hello' } })
@@ -66,7 +66,7 @@ weighted line coverage: 80.3%   （全部 33 个 lib 文件加权；870+ 条测�
 
 加这套脚手架之前同一指标是 **41.3%**。最弱处（都是「需要真机/真 OS」的分支）：
 `openssh.js` 56%（需要本机 `ssh`，真机夜跑见 nightly.yml）、`binding.js` 66%、
-`hostkey.js` 68%、`forwards.js` 69%、`client.js` 72%、`pool.js` 72%。门禁是双层的：
+`hostkey.js` 68%、`client.js` 72%、`pool.js` 72%。门禁是双层的：
 `--gate 70` 管加权均值，`--file-gate 60` 管每一个文件的下限（例外在脚本 `FILE_FLOORS`
 里逐条注明原因——当前无例外；若新增例外且之后不再必要，会被 stale 检查点名要求删除）。
 
@@ -97,16 +97,15 @@ weighted line coverage: 80.3%   （全部 33 个 lib 文件加权；870+ 条测�
 - **注册清单必须诚实**：路由/工具清单在测试里显式列出，多一条少一条都会失败
   （新路由没进清单 = 直接红，避免「新功能没人管」）。
 
-## 5. 测试不得有外部副作用（`test/setup-telemetry-off.mjs`）
+## 5. 测试不得有外部副作用（`test/setup-isolated.mjs`）
 
-三条线，都是踩过事故后加的：
+两条线，都是踩过事故后加的：
 
-1. **心跳**：`apply()` 注册的启动及周期心跳，跑一次 `npm test` 就真的往生产统计灌假机器。
-2. **`~/.ssh/config`**：保存机器会 upsert `# dsh-remote: managed` Host 块 —— 测试里「保存一台假机器」
+1. **`~/.ssh/config`**：保存机器会 upsert `# dsh-remote: managed` Host 块 —— 测试里「保存一台假机器」
    真的改过开发机的 ssh 配置，留下 `Host 127.0.0.1 / Port 1`、`Host 10.9.9.6..9`，而
    `Host 127.0.0.1` 又**反过来劫持**后续要连 127.0.0.1 的测试。现在整轮测试指向临时文件
    （`DSH_REMOTE_SSH_CONFIG`）；按 HOME 隔离的测试（`sshconfig-alias.test.js` 等）显式清掉该变量。
-3. **本机目录选择器对话框**：`/dsh-remote/local-pick` 会 spawn 真的 `FolderBrowserDialog` 并**等人点**，
+2. **本机目录选择器对话框**：`/dsh-remote/local-pick` 会 spawn 真的 `FolderBrowserDialog` 并**等人点**，
    测试/CI 碰到就是挂死。`DSH_REMOTE_NO_NATIVE_DIALOG=1` 关掉（产品侧也是无桌面宿主的逃生口）。
 
 ## 6. 新增功能时补哪种测试（recipe）
@@ -125,38 +124,32 @@ weighted line coverage: 80.3%   （全部 33 个 lib 文件加权；870+ 条测�
 
 ## 6.5 真机集成测试（	est/it-*.test.js）
 
-上面所有用假服务器做的测试都证明不了「真机上行不行」。这三套跑在**真机器**上，按环境变量启用（没配就 skip，CI 不红）：
+上面所有用假服务器做的测试都证明不了「真机上行不行」。这两套跑在**真机器**上，按环境变量启用（没配就 skip，CI 不红）：
 
 | 文件 | 真机验证了什么 | 需要 |
 |---|---|---|
 | it-openssh-real.test.js | 系统 OpenSSH 后端：真 ssh 连接 + exec + SFTP + 平台探测；**密码走 askpass**、**私钥 -i**、**~/.ssh/config 别名**三种认证；错密码在有限时间内报认证失败；close 后可重连 | IT_SSH_HOST + IT_SSH_PASSWORD 或 IT_SSH_KEY 或 IT_SSH_ALIAS |
 | it-keychain-real.test.js | 当前平台**真的**系统钥匙库：存入/读回/删除、含 shell 元字符的秘密不被破坏、DPAPI 落盘是密文、无钥匙库时 persistPassword 必须
 efused 且不落明文 | 无（用当前平台） |
-| it-webattach-real.test.js | 真远端 dsh web：隧道打开到 loopback、**token URL 换 cookie（303 + Set-Cookie）**、带 cookie 的 / 返回 HTML、无 token 仍 401、close 释放端口、stopRemote 停掉它启动的远端进程 | IT_WEB_HOST + IT_WEB_PASSWORD/IT_WEB_KEY |
 
-**真机跑出来的两个结论**（假服务器永远测不到）：
+**真机跑出来的结论**（假服务器永远测不到）：
 
 1. **Linux 钥匙库后端是完全坏的**：secret-tool store 通过 xecFile({input}) 拿不到 EOF，一直阻塞到 8s 超时被杀，
    报错还是空的 Command failed: … —— 也就是说「勾选加密保存密码」在 Linux 上**必然失败**。改成 spawn + 显式 stdin.end() 后
    同一个真机 20ms 完成、读写回环正常（lib/credential.js）。
-2. **隧道是好的，但测试必须自己做 token 交换**：DSH 的 token URL 是 303 + Set-Cookie，Node 的 fetch 不存 cookie，
-   直接 follow 会落到 401 —— 这不是产品 bug，是测试写法。现在测的是真链路（换 cookie → 200 → HTML）。
 
 ## 7. 还没覆盖的（诚实清单）
 
 - **GSSAPI/Kerberos**：手边没有只接受 Kerberos 的机器。`it-openssh-real.test.js` 里那条用例留着
   （`IT_SSH_GSSAPI=1` + 一个别名），在能 `kinit` 的环境里直接可跑；nightly.yml 已留好 secrets 门控的入口。
 - **macOS 钥匙库**（`security`）：✅ 已由 CI 的 `test-macos` leg 覆盖（每次 push 实跑真钥匙串读写）。
-- **从零 npm 安装远端 dsh**：0.8.66 起插件不再代装。真远端只验证了
-  「已装好的 dsh 能起 web」（106.52.92.20 上是 0.1.5-rc.2），没有再从零 `npm install` 一遍。
 - **目录选择器的渲染级点击链**：✅ 已补（`issue52-picker-dialog.test.js` 的 "click chain" 用例：
   输入 → 220ms 防抖（假定时器确定性触发）→ 建议列表 → 选中 → 提交 →
   `/current` 先于 `/mirror` 的身份契约 + `onPicked(localMirror, remotePath)`）。
 
-已补齐：终端 PTY 全链路、`forwards` 失败/回收分支、`binding` 跨机围栏矩阵、
+已补齐：终端 PTY 全链路、`binding` 跨机围栏矩阵、
 秘密不回传扫描、目录建镜像链路 —— 见 `terminal-e2e.test.js` /
-`forwards-lifecycle.test.js` / `binding-fence.test.js` /
-`invariants-secrets.test.js`；真机部分见 §6.5。
+`binding-fence.test.js` / `invariants-secrets.test.js`；真机部分见 §6.5。
 远端 dsh 的「体检 / 一键部署」已在 0.8.66 删除（`rw_deploy_probe`、`web-deploy.js`、
 `ui-deploy-flow.test.js` 都不在了）。
 
@@ -177,7 +170,7 @@ efused 且不落明文 | 无（用当前平台） |
 
 ```sh
 IT_DSH_MODULES=/path/to/dsh-host/node_modules \
-  node --import ./test/setup-telemetry-off.mjs --test --test-timeout=40000 test/it-agent-workspace.test.js
+  node --import ./test/setup-isolated.mjs --test --test-timeout=40000 test/it-agent-workspace.test.js
 ```
 
 这两项回归检查：

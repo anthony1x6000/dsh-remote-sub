@@ -15,8 +15,8 @@
 
 **Are remote operations subject to the local sandbox?** (0.8.54+) — yes. They were not before: a local session has `ctx.sandboxPolicy` (read-only / workspace-write / danger-full-access), while every `rw_*` tool ran remote operations with NO policy at all — so a read-only session could still mutate any file on any reachable host. The sandbox was not bypassed; it simply had no say over a different machine. The plugin now applies the same resolved mode at the TOOL boundary:
 
-- `read-only` refuses remote writes, refuses running commands, refuses opening port forwards (reads and connections stay available, or the machine could not even be inspected);
-- `workspace-write` requires remote writes to land inside the workspace root (a path fence) and allows commands and forwards;
+- `read-only` refuses remote writes and refuses running commands (reads and connections stay available, or the machine could not even be inspected);
+- `workspace-write` requires remote writes to land inside the workspace root (a path fence) and allows commands;
 - `danger-full-access` allows everything.
 
 Why a tool-layer fence rather than `ctx.sandbox.confine()`: the latter wraps argv for a spawn on THIS machine, while our process runs on the far side of an SSH channel — the core docs say so themselves ("remote execution replaces the surrounding capability seam"). A denial therefore carries the OFFICIAL `FS_SANDBOX_DENIED` shape (with the `[sandbox: …]` marker and the escalation hint), so the model's escalation path still works.
@@ -41,7 +41,7 @@ The transport is deliberately boring: the remote session lives on the HOST and t
 
 **Can `rw_exec` take a per-call timeout, be cancelled, and move to the background like the built-in shell?** (issue #70) — yes (0.8.53+). The transport (`pool.exec`) already supported `timeoutMs` and `AbortSignal`; what was missing was the wiring, and all three pieces are now in place: (1) a `timeoutMs` argument (clamped to 1000-600000, defaulting to `commandTimeoutMs`) whose timeout message prints the value ACTUALLY APPLIED rather than the config value; (2) `exec.signal` is forwarded, so pressing "stop" really SIGTERMs the remote process and returns at once instead of waiting out the timeout; (3) `run_in_background: true` returns a job id immediately (read with the existing `job_output`, stop with `job_kill`), and a command that outlives its timeout is PROMOTED to a background job instead of being killed (`promoteOnTimeout`, on by default). Background execution and promotion need the core `jobs` service; a composition without it (minimal embedding, test double) degrades to foreground-only execution — the 0.8.52 behaviour — rather than failing to load.
 
-**The terminal in a remote Session is still the local one** (issue #55) — that is **by design, and a plugin cannot change it**, but there is an equivalent: DSH's sidebar terminal is core, its PTY comes from the **context-global** `subprocess` service, and its cwd is the Session's own workspace directory (the local mirror for a remote Session). A plugin can neither replace that service nor retarget the core terminal onto SSH. For a **genuine remote terminal** use the "Remote DSH Web UI" (above): it opens the **remote machine's own** DSH in this browser, and that interface's terminal runs on the remote host, with no extra configuration. To run a single remote command instead, use `rw_exec` (add `pty: true` for an interactive PTY).
+**The terminal in a remote Session is still the local one** (issue #55) — that is **by design, and a plugin cannot change it**, but there is an equivalent: DSH's sidebar terminal is core, its PTY comes from the **context-global** `subprocess` service, and its cwd is the Session's own workspace directory (the local mirror for a remote Session). A plugin can neither replace that service nor retarget the core terminal onto SSH. For a **genuine remote terminal**, use the plugin's **remote ssh** shell launcher; to run a single remote command instead, use `rw_exec` (add `pty: true` for an interactive PTY).
 
 **The built-in Files panel shows a LOCAL directory?** — not a bug: a remote Session's cwd IS the local mirror under `$DSH_HOME/remote-workspaces/…` (edits and the `rw_*` tools work on that copy, then sync back). For the live remote tree use the **Remote Files** tab — since 0.8.82 it opens automatically when a remote Session comes on screen, in both the better-sidebar and the stock right-column worlds (a settings toggle turns this off). If it did not appear, open "Remote Files" from the right column's guide card once.
 
@@ -97,27 +97,4 @@ test immediately; press "Cancel edit" to start over.
 (and export `SSH_AUTH_SOCK`, or use Pageant) before launching DSH — or untick it and save a password / private key instead.
 
 **The plugin vanished after a DSH upgrade** — DSH's compatibility check dropped the bundle; upgrade to **0.8.29+** (see "DSH version compatibility" above).
-
-**"Remote DSH Web UI" will not connect / spins forever** — first check that `dsh web` starts on that
-machine *at all*. Two known traps (the plugin names them in its error):
-1. **dsh 0.1.0-rc.6 cannot start the web surface on Linux** — the `node-pty@1.1.0` it depends on ships
-   macOS/Windows prebuilds but **no `linux-x64`**, so it fails with `Failed to load native module:
-   pty.node`. Upgrade to 0.1.5-rc.2+ (its `node-pty@1.2.0-beta.15` ships the Linux build).
-2. **dsh 0.1.0-rc.6 does not know `--no-open`** (the flag came later); the plugin drops it and retries
-   once automatically, so there is nothing to do.
-If the remote `dsh` is not on the SSH login PATH (a private prefix, say), point `webAttachCommand` at
-its absolute path.
-
-
----
-
-## "Open the remote DSH UI" fails to connect
-
-**A failed connect is usually not the plugin's fault: the remote dsh is missing or too old.**
-The classic case: dsh 0.1.0-rc.6 depends on `node-pty@1.1.0`, whose published package ships
-**no `linux-x64` prebuild**, so `dsh web` cannot start on Linux at all.
-
-The plugin no longer installs or health-checks dsh for you. Install it on the remote the way you
-install anything else, then point the plugin at it: Settings → Remote workspaces → the machine row →
-**Edit** → Advanced → **remote dsh command** (or the global `webAttachCommand`).
 

@@ -364,7 +364,7 @@ test('rollback attempts every file even when one restore fails (ENOTDIR)', async
   // attempt EVERY file independently, keep the first failure in the error
   // message, and still restore the rest so the tree ends fully old.
   const dir = makeInstall()
-  writeFileSync(path.join(dir, 'lib', 'tui'), 'export const oldTuiFile = 1\n')
+  writeFileSync(path.join(dir, 'lib', 'nested'), 'export const oldNestedFile = 1\n')
   const files = {
     ...NEW_FILES,
     'lib/nested/helper.js': '// NEW HELPER\n' + 'z'.repeat(180) + '\n',
@@ -383,7 +383,7 @@ test('rollback attempts every file even when one restore fails (ENOTDIR)', async
       (error) => {
         failure = error
         // Both platform shapes name the blocking path (see the comment above).
-        return /lib[\\/]tui[\\/]helper\.js/.test(String((error && error.message) || error))
+        return /lib[\\/]nested[\\/]helper\.js/.test(String((error && error.message) || error))
       },
     )
     // On the unfixed code index.js stayed NEW here — this is the red case.
@@ -392,7 +392,7 @@ test('rollback attempts every file even when one restore fails (ENOTDIR)', async
     assert.equal(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')).version, '0.1.0')
     // The blocking old file itself is untouched: the install failed before
     // stale-file cleanup could run, so the fully-old tree keeps it.
-    assert.equal(readFileSync(path.join(dir, 'lib', 'tui'), 'utf8'), 'export const oldTuiFile = 1\n')
+    assert.equal(readFileSync(path.join(dir, 'lib', 'nested'), 'utf8'), 'export const oldNestedFile = 1\n')
     assert.equal(existsSync(path.join(dir, '.dsh-remote-updated')), false)
     // A restore that keeps failing keeps the backup for manual recovery. On
     // Windows the install dies BEFORE the legacy hop, so every restore
@@ -643,12 +643,12 @@ test('clearSelfModuleCache evicts .cjs helpers and nested lib modules too', () =
   // 也进 require.cache，只清顶层 `.js` 会让热切换继续跑旧模块。
   const dir = mkdtempSync(path.join(tmpdir(), 'dsh-remote-clear-cjs-'))
   try {
-    mkdirSync(path.join(dir, 'lib', 'tui'), { recursive: true })
+    mkdirSync(path.join(dir, 'lib', 'nested'), { recursive: true })
     writeFileSync(path.join(dir, 'lib', 'posix-shell.cjs'), 'module.exports = {}\n')
-    writeFileSync(path.join(dir, 'lib', 'tui', 'scene.js'), 'export const scene = 1\n')
+    writeFileSync(path.join(dir, 'lib', 'nested', 'scene.js'), 'export const scene = 1\n')
     const urls = [
       pathToFileURL(path.join(dir, 'lib', 'posix-shell.cjs')).href,
-      pathToFileURL(path.join(dir, 'lib', 'tui', 'scene.js')).href,
+      pathToFileURL(path.join(dir, 'lib', 'nested', 'scene.js')).href,
     ]
     const loadCache = new Map(urls.map((url) => [url, { stub: true }]))
     assert.equal(clearSelfModuleCache({ internal: { loadCache } }, dir), 2)

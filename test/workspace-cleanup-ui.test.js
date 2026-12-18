@@ -1,5 +1,5 @@
-// Issue #96 — the settings page's workspace-cleanup section (Web/Desktop face
-// of the TUI cleanup page). Drives the REAL settings page through the shared
+// Issue #96 — the settings page's workspace-cleanup section (Web/Desktop UI).
+// Drives the REAL settings page through the shared
 // render harness: open the section, confirm the destructive tier through the
 // themed dialog, assert the POST and the refreshed list. Cancel must not delete.
 import { test } from 'node:test'
