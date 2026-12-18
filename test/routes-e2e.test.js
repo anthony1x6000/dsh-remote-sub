@@ -219,7 +219,7 @@ test('auditLog records file operations, and /audit returns them', async () => {
 })
 
 test('/ssh-config lists the Host blocks of the configured ssh config file', async () => {
-  // The suite points DSH_REMOTE_SSH_CONFIG at a temp file (test/setup-telemetry-off.mjs),
+  // The suite points DSH_REMOTE_SSH_CONFIG at a temp file (test/setup-isolated.mjs),
   // so this asserts both the parser AND the isolation: the REAL ~/.ssh/config is
   // never read or written by a test run.
   const cfgPath = process.env.DSH_REMOTE_SSH_CONFIG

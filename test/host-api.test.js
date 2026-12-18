@@ -1,4 +1,4 @@
-// Host-side in-process API (`ctx.dshRemote`) — contract tests (docs/tui.md §3).
+// Host-side in-process API (`ctx.dshRemote`) — contract tests (apiVersion 1).
 //
 // Two layers:
 //  1. `createHostApi(deps)` with FAKE deps — proves the contract shaping on its
@@ -45,7 +45,7 @@ function statusSnapshot(overrides = {}) {
     connected: false, workspace: '/srv/proj', localMirror: '',
     activeSource: 'machine', sessionMode: 'standby', sessionRemotePath: '',
     machines: [], hostKeyMode: 'off', hostKeyKnown: false,
-    forwards: [], auditEnabled: false, backend: 'keychain', platform: 'posix',
+    auditEnabled: false, backend: 'keychain', platform: 'posix',
     shell: 'native', gitBash: '',
     ...overrides,
   }
@@ -443,7 +443,7 @@ test('upsertMachine add then update: disk state, omit-keeps-old semantics, curre
     ))
 
     // `group` is the contract's name for the registry's `environment` column:
-    // a TUI form write must land there, and reads must project it back.
+    // a settings-form write must land there, and reads must project it back.
     const grouped = await api.upsertMachine({ id, host: '10.0.0.5', group: 'prod-east' })
     assert.equal(grouped.machine.group, 'prod-east')
     assert.equal(host.readMachines().find((m) => m.id === id).environment, 'prod-east')
@@ -651,7 +651,6 @@ test('status() reports the current machine through the contract field machineId'
     assert.equal(status.currentId, 'm-1')
     assert.equal(status.host, '10.0.0.9')
     assert.equal(typeof status.connected, 'boolean')
-    assert.ok(Array.isArray(status.forwards))
   } finally { await host.dispose() }
 })
 

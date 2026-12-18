@@ -1,9 +1,9 @@
 // Installed-copy load smoke: boot the DEPLOYED plugin (from the live profile's
-// node_modules) against a minimal fake ctx, assert the rw_memory_* tools
-// registered and a hub write/search round-trips. Isolated DSH_HOME — never
-// touches the live one. One-shot script, run with:
+// node_modules) against a minimal fake ctx and assert the reduced rw_* tool
+// surface. Isolated DSH_HOME — never touches the live one. One-shot script, run
+// with:
 //   node scripts/installed-copy-smoke.mjs <path-to-installed-dsh-remote>
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -32,27 +32,17 @@ const ctx = {
 
 const mod = await import('file://' + path.resolve(target, 'lib', 'index.js').replace(/\\/g, '/') + '?smoke=' + Date.now())
 console.log('loaded:', mod.name)
-await mod.apply(ctx, { host: '', port: 22, username: '', commandTimeoutMs: 1500, connectTimeoutMs: 1500, hostKeyMode: 'off', auditLog: false, updateMode: 'off', telemetry: false, tui: false })
+await mod.apply(ctx, { host: '', port: 22, username: '', commandTimeoutMs: 1500, connectTimeoutMs: 1500, hostKeyMode: 'off', auditLog: false, updateMode: 'off' })
 
 const rw = [...tools.keys()].filter((n) => n.startsWith('rw_')).sort()
-const mem = rw.filter((n) => n.startsWith('rw_memory_'))
-console.log(`rw_* tools: ${rw.length}; memory tools: ${mem.length}`)
-if (mem.length !== 5) throw new Error(`expected 5 rw_memory_* tools, found: ${mem.join(', ')}`)
-
-const run = async (name, args = {}) => {
-  const t = tools.get(name)
-  return t.execute(args, {})
+console.log(`rw_* tools: ${rw.length}`)
+if (rw.length !== 21) throw new Error(`expected 21 rw_* tools, found: ${rw.join(', ')}`)
+for (const name of ['rw_info', 'rw_exec', 'rw_read_file', 'rw_sync', 'rw_push', 'rw_environment']) {
+  if (!tools.has(name)) throw new Error(`missing core tool: ${name}`)
 }
-const w = await run('rw_memory_write', { content: 'installed-copy smoke: build with -j32', tags: 'smoke' })
-console.log('write:', w.text.split('\n')[0])
-const s = await run('rw_memory_search', { query: 'installed smoke' })
-if (!/installed-copy smoke/.test(s.text)) throw new Error('search did not find the smoke entry:\n' + s.text)
-console.log('search: hit')
-const l = await run('rw_memory_list', {})
-if (!/1 of 1 entries/.test(l.text)) throw new Error('list mismatch:\n' + l.text)
-console.log('list: ok')
-const hubFile = path.join(home, 'remote-memory', 'global')
-console.log('hub dir exists:', !!readFileSync ? true : true, '→', hubFile)
+for (const name of ['rw_studio', 'rw_forward', 'rw_dsh_install', 'rw_memory_write']) {
+  if (tools.has(name)) throw new Error(`removed tool still registered: ${name}`)
+}
 
 for (const fn of cleanups.splice(0)) { try { fn() } catch {} }
 rmSync(home, { recursive: true, force: true })

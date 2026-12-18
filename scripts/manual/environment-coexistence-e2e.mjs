@@ -103,7 +103,7 @@ try {
     const port = String(await e2ePort('IT_ENV_WEB_PORT'))
     const base = 'http://127.0.0.1:' + port
     const inserts = [`    - id: environment-e2e\n      name: ${JSON.stringify(fixture)}`]
-    if (mode !== 'official') inserts.unshift(`    - id: dsh-remote\n      name: ${JSON.stringify(path.join(selectedPlugin, 'lib/boot.js'))}\n      config:\n        telemetry: false\n        updateMode: off`)
+    if (mode !== 'official') inserts.unshift(`    - id: dsh-remote\n      name: ${JSON.stringify(path.join(selectedPlugin, 'lib/boot.js'))}\n      config:\n        updateMode: off`)
     const patch = path.join(home, 'patch.yml')
     fs.writeFileSync(patch, `- insert:\n${inserts.join('\n')}\n`)
     if (mode !== 'plugin') {

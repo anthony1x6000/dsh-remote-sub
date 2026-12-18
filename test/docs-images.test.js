@@ -40,7 +40,7 @@ function detectPillow() {
   return pillowProbe
 }
 
-const SOURCES = ['README.md', 'README.en.md', 'docs/reference.zh.md', 'docs/reference.en.md', 'docs/index.html', 'docs/stats/index.html', 'screenshots.json']
+const SOURCES = ['README.md', 'README.en.md', 'docs/reference.zh.md', 'docs/reference.en.md', 'docs/index.html', 'screenshots.json']
 
 /** 抽出所有相对图片引用（跳过 http/data URI）。 */
 function imageRefs(file) {

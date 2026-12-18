@@ -3,8 +3,8 @@
 // an install forward to the CURRENT candidate without losing a single file.
 //
 // Why this gate exists (issue #126): the updater shipped in ≤0.8.91 installed
-// only top-level `lib/*.js`. When 0.8.92 added `lib/posix-shell.cjs` and the
-// `lib/tui/` directory, every auto-update to it produced a half-updated tree
+// only top-level `lib/*.js`. When 0.8.92 added `lib/posix-shell.cjs` and a
+// nested lib directory, every auto-update produced a half-updated tree
 // whose next boot died with ERR_MODULE_NOT_FOUND — and since the updater lives
 // inside the plugin, those installs could never heal themselves. Running the
 // REAL previous updater against the REAL candidate tarball exercises exactly

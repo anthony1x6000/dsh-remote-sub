@@ -1,9 +1,8 @@
 // 审计日志必须能「打开日志文件」；同时钉住「远程 dsh 部署/体检」已被移除。
 //
 // Two requests from the user:
-//   1. 去掉远程 dsh 部署和体检的能力 — the card, the rw_deploy_probe tool and the
-//      web-attach probe/install/investigate actions must all be GONE, and asking for
-//      them must fail loudly instead of half-working.
+//   1. 去掉远程 dsh 部署和体检的能力 — the card, the rw_deploy_probe tool, the
+//      rw_dsh_install tool and the whole web-attach route must all be GONE.
 //   2. 审计日志要能打开日志文件 — the log lives on the machine running the DSH host, so
 //      the BROWSER cannot open it: the host opens it and reports how that went, and the
 //      path is always surfaced so a headless host still gives the user something.
@@ -35,27 +34,17 @@ test('the deploy/health-check tool is no longer registered', async () => {
   const host = await createHost()
   try {
     assert.equal(host.tools.has('rw_deploy_probe'), false, 'rw_deploy_probe must be gone')
-    // 29 tools remain (22 pre-memory + 5 rw_memory_* + rw_environment + rw_studio).
-    assert.equal(host.tools.size, 29, `expected 29 rw_* tools, got ${host.tools.size}: ${[...host.tools.keys()].join(', ')}`)
+    // 21 tools remain: the core set + rw_environment.
+    assert.equal(host.tools.size, 21, `expected 21 rw_* tools, got ${host.tools.size}: ${[...host.tools.keys()].join(', ')}`)
   } finally {
     await host.dispose()
   }
 })
 
-test('the web-attach route refuses the deploy actions instead of half-working', async () => {
+test('the removed web-attach route is no longer registered', async () => {
   const host = await createHost({ machines: [machine({ id: 'm-1' })] })
   try {
-    for (const action of ['probe', 'install', 'investigate', 'install-status', 'install-cancel']) {
-      const r = await host.call('/dsh-remote/web-attach', { body: { action, machineId: 'm-1' } })
-      assert.equal(r.rejected, null, `${action} must not reject`)
-      assert.equal(r.json.ok, false, `${action} must fail: the capability is gone`)
-      assert.match(String(r.json.error), /open \| close/, `${action} must be told the valid actions`)
-    }
-    // The GET payload no longer carries deploy state either.
-    const status = await host.call('/dsh-remote/web-attach', { method: 'GET' })
-    assert.equal(status.json.deploys, undefined, 'no deploy list in the status payload')
-    assert.equal(status.json.deploy, undefined, 'no per-machine deploy state')
-    assert.ok('attaches' in status.json, 'but the tunnel list is still there')
+    assert.equal(host.routes.has('/dsh-remote/web-attach'), false, 'web-attach must be gone')
   } finally {
     await host.dispose()
   }

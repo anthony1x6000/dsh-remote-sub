@@ -2,18 +2,16 @@
 //
 // The tools are the surface the MODEL drives, and they are what the user sees as
 // "the agent did something to my server". Before this file, 6 of the tools had
-// no test mention at all (rw_append, rw_download, rw_forward, rw_mkdir, rw_push,
-// rw_stat) and most of the rest were pinned by one narrow regression each. A tool
-// that silently writes to the wrong path, appends instead of replacing, deletes
-// without recursing, or forwards the wrong port is exactly the kind of damage that
-// makes someone stop using the plugin.
+// no test mention at all (rw_append, rw_download, rw_mkdir, rw_push, rw_stat)
+// and most of the rest were pinned by one narrow regression each. A tool that
+// silently writes to the wrong path, appends instead of replacing, or deletes
+// without recursing is exactly the kind of damage that makes someone stop using the plugin.
 //
 // Everything here runs against test/harness/fake-ssh.js: a real ssh2 server with a
 // real in-memory SFTP tree and a real `exec`, so these are true end-to-end paths
 // (no ssh2 prototype patching, no mocked sftp).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import net from 'node:net'
 import path from 'node:path'
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -278,46 +276,6 @@ test('rw_exec returns stdout, and reports a non-zero exit as a failure', async (
     const body = JSON.stringify(failed)
     assert.match(body, /exit|failed|1|非零/i, `a non-zero exit must be visible, got: ${body}`)
   })
-})
-
-// ── forwarding ──────────────────────────────────────────────────────────────
-
-test('rw_forward opens a tunnel to a local echo server and closes it again', async () => {
-  const echo = net.createServer((socket) => { socket.pipe(socket) })
-  await new Promise((resolve) => echo.listen(0, '127.0.0.1', resolve))
-  const echoPort = echo.address().port
-  try {
-    await withTools({}, async ({ host }) => {
-      // A FREE port, not a hardcoded one: test files run in parallel, and a fixed
-      // 45999 can still be in TIME_WAIT from an earlier run — that produced a
-      // one-off red run that took a re-run to clear.
-      const probe = net.createServer()
-      await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve))
-      const listenPort = probe.address().port
-      await new Promise((resolve) => probe.close(resolve))
-      const defined = await host.run('rw_forward', {
-        listenPort, targetHost: '127.0.0.1', targetPort: echoPort,
-      })
-      assert.match(JSON.stringify(defined), new RegExp(String(listenPort)), `define failed: ${JSON.stringify(defined)}`)
-
-      // The forward is defined; connecting through it proves the tunnel works.
-      const roundTrip = await new Promise((resolve) => {
-        const socket = net.connect(listenPort, '127.0.0.1')
-        let got = ''
-        const done = (value) => { try { socket.destroy() } catch { /* gone */ } resolve(value) }
-        socket.setTimeout(4000, () => done('timeout'))
-        socket.on('connect', () => socket.write('ping'))
-        socket.on('data', (chunk) => { got += chunk.toString(); if (got.includes('ping')) done(got) })
-        socket.on('error', (err) => done('error: ' + err.message))
-      })
-      assert.equal(roundTrip, 'ping', `the forwarded port must echo bytes back, got: ${roundTrip}`)
-
-      const removed = await host.run('rw_forward', { listenPort, remove: true })
-      assert.match(JSON.stringify(removed), /remove|closed|ok/i)
-    })
-  } finally {
-    await new Promise((resolve) => echo.close(resolve))
-  }
 })
 
 // ── registry surface ────────────────────────────────────────────────────────

@@ -67,7 +67,7 @@ async function setup(t, AdapterFactory) {
   }
   if (nativeExecutor) await root.plugin(nativeExecutor)
   const remote = await import('../lib/index.js?agentBuild=' + Math.random())
-  await root.plugin(remote, { ...DEFAULT_CONFIG, telemetry: false, commandTimeoutMs: 10000, connectTimeoutMs: 5000, updateCheckIntervalMs: 60000 })
+  await root.plugin(remote, { ...DEFAULT_CONFIG, commandTimeoutMs: 10000, connectTimeoutMs: 5000, updateCheckIntervalMs: 60000 })
   const llm = await load('dsh-llm')
   const adapter = AdapterFactory(llm, { project, mirror })
   root.llm.registerAdapter(['scripted-build-test'], adapter)

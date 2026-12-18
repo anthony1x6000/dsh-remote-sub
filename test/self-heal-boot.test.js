@@ -82,7 +82,7 @@ function makeHalfUpdatedInstall() {
   mkdirSync(path.join(pkgDir, 'lib'), { recursive: true })
   writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'dsh-remote', version: '0.2.0' }))
   // main.js statically imports ./helper.js — which is MISSING. Importing it
-  // fails with ERR_MODULE_NOT_FOUND exactly like web-attach.js → posix-shell.cjs.
+  // fails with ERR_MODULE_NOT_FOUND exactly like any module → cjs sibling.
   writeFileSync(path.join(pkgDir, 'lib', 'main.js'), "export { answer } from './helper.js'\n")
   return pkgDir
 }
@@ -108,7 +108,7 @@ function importFresh(file) {
 
 test('isMissingOwnModuleError: accepts missing-module crashes, rejects missing packages and other codes', () => {
   assert.equal(isMissingOwnModuleError(Object.assign(new Error("Cannot find module './posix-shell.cjs'"), { code: 'ERR_MODULE_NOT_FOUND' })), true)
-  assert.equal(isMissingOwnModuleError(Object.assign(new Error("Cannot find module '/abs/path/lib/tui/scene.js'"), { code: 'ERR_MODULE_NOT_FOUND' })), true)
+  assert.equal(isMissingOwnModuleError(Object.assign(new Error("Cannot find module '/abs/path/lib/nested/scene.js'"), { code: 'ERR_MODULE_NOT_FOUND' })), true)
   // An EXTERNAL package being absent is a host-environment problem; a tarball
   // re-lay cannot fix it, so we must refuse (no pointless download).
   assert.equal(isMissingOwnModuleError(Object.assign(new Error("Cannot find package '@deepseek-ai/cordis'"), { code: 'ERR_MODULE_NOT_FOUND' })), false)

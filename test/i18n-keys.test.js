@@ -78,8 +78,8 @@ test('the duplicate detector actually detects a duplicate', () => {
 })
 
 // A key that is DECLARED but never referenced is invisible at runtime and reads
-// as implemented — exactly how the webAttachTokenWarn string shipped without ever
-// being shown, even though the README promised it.
+// as implemented — a key can otherwise ship without ever being shown, even though
+// the README promised the feature.
 //
 // Scope is deliberately narrow, because this codebase references keys in ways a
 // regex cannot see and a too-eager guard would be worse than none:

@@ -1,4 +1,4 @@
-// lib/workspace-cleanup.js — path rules + deletion guards for the TUI's
+// lib/workspace-cleanup.js — path rules + deletion guards for the
 // "彻底删除工作区 / 只删除对话" actions.
 //
 // The encoders are copies of DSH's own layout (`dsh-session-persistence-jsonl`:

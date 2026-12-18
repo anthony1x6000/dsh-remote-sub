@@ -1,6 +1,6 @@
 // Issue #96 — the web/desktop face of workspace cleanup.
 //
-// The TUI got a cleanup page in PR #92; the settings page had none. These drive
+// Workspace cleanup first got a page in PR #92; the settings page had none. These drive
 // the two new routes end to end against the real host (isolated DSH_HOME with a
 // seeded mirror + a seeded session log), proving the HTTP surface lands exactly
 // on the in-process API's semantics: list → three deletion tiers → busy refusal.

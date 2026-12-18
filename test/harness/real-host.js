@@ -17,8 +17,6 @@
 //   IT_SSH_KEY                                  — private key path (key auth)
 //   IT_SSH_ALIAS                                — a ~/.ssh/config Host alias to use
 //   IT_SSH_GSSAPI=1                             — the alias needs GSSAPI/Kerberos
-//   IT_WEB_* (same as IT_SSH_*)                 — the host that runs `dsh web`
-//   IT_WEB_DSH_COMMAND                          — the remote dsh command (default: dsh)
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
@@ -37,7 +35,6 @@ export function realTarget(prefix = 'IT_SSH') {
     privateKeyPath: process.env[`${prefix}_KEY`] || '',
     alias,
     gssapi: process.env[`${prefix}_GSSAPI`] === '1',
-    dshCommand: process.env[`${prefix}_DSH_COMMAND`] || '',
   }
 }
 

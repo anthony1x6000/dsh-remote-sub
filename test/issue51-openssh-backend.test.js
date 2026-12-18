@@ -16,7 +16,7 @@
 //     be off when it does (BatchMode forbids every prompt, askpass included —
 //     measured on a real host).
 //   • the two backends must present ONE identical surface, since every caller
-//     (sync/search/routes/forwards/web-attach) is written against it.
+//     (sync/search/routes) is written against it.
 //   • the ActivePool facade must switch delegate class with the machine while
 //     KEEPING the hooks the plugin assigned once at startup.
 import { test } from 'node:test'
@@ -242,9 +242,9 @@ test('#51: ActivePool picks the class from config.backend', () => {
 })
 
 test('#51: a backend switch KEEPS the hooks the plugin assigned once at startup', () => {
-  // This is the bug the facade exists to prevent: the plugin wires forwards and
-  // keychain lookups onto the ACTIVE pool exactly once. Replacing the object on
-  // a machine switch would silently drop them.
+  // This is the bug the facade exists to prevent: the plugin wires its
+  // keychain lookups and pool hooks onto the ACTIVE pool exactly once.
+  // Replacing the object on a machine switch would silently drop them.
   const c = { host: 'h', port: 22, username: 'u', backend: 'native', commandTimeoutMs: 1000 }
   const pool = new ActivePool(c, { knownHostsFile: () => '' })
   const resolver = async () => 'pw'
@@ -314,8 +314,8 @@ test('#51: an UNCHANGED target is still a no-op for the new backend', () => {
 test('#51: the connection adapter advertises the capabilities the callers probe', async () => {
   const pool = new SystemOpenSshPool(baseConfig())
   const conn = new OpenSshConnection(pool, { sshBinary: 'ssh', secret: '' })
-  assert.equal(typeof conn.forwardOut, 'function', 'ForwardManager/WebAttach call this')
-  assert.equal(conn.supportsReverseForward, true, 'ForwardManager prefers the CLI reverse path')
+  assert.equal(typeof conn.forwardOut, 'function', 'the pool consumers call this')
+  assert.equal(conn.supportsReverseForward, true, 'the CLI reverse path is advertised')
   assert.equal(typeof conn.reverseForward, 'function')
   assert.equal(typeof conn.close, 'function')
   // forwardIn must fail with an explanation rather than hang or throw sync.

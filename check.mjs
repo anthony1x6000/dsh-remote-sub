@@ -16,7 +16,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const src = readFileSync(path.join(here, 'lib', 'main.js'), 'utf8').replace(/\r\n/g, '\n')
 const file = path.relative(process.cwd(), path.join(here, 'lib', 'main.js'))
 
-/** Every `.js` under lib/, subdirectories included (lib/tui/ since the TUI integration). */
+/** Every `.js` under lib/, subdirectories included. */
 function walkLib(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const abs = path.join(dir, entry.name)
@@ -42,9 +42,8 @@ while ((m = regRe.exec(src))) {
   }
 }
 // A registration whose name is a CONSTANT (`name: COMMAND_NAME`) is invisible to
-// the literal regex above — the TUI layer registers exactly that way, so pin the
-// exported constant itself. Scene ids share the kebab-case shape the host
-// enforces, so the same charset is required for both.
+// the literal regex above, so pin an exported constant itself. Scene ids share
+// the kebab-case shape the host enforces, so the same charset is required for both.
 const CONSTANT_NAME = /export const (?:COMMAND_NAME|SCENE_ID) = '([^']+)'/g
 const SCENE_NAME = /^[a-z][a-z0-9-]*$/u
 for (const { file: cf, src: cs } of libSrc) {

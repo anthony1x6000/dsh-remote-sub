@@ -30,7 +30,7 @@ for (const file of ['cordis.yml', 'cordis.patch.yml']) fs.writeFileSync(home + '
 fs.writeFileSync(home + '/profiles/web/package.json', JSON.stringify({ name: 'auto-update-test', private: true, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } } }))
 fs.symlinkSync(home + '/node_modules', home + '/profiles/web/node_modules')
 fs.writeFileSync(home + '/ssh_config', '')
-fs.writeFileSync(home + '/patch.yml', `- insert:\n    - id: dsh-remote\n      name: ${JSON.stringify(path.join(installed, 'lib/boot.js'))}\n      config:\n        telemetry: false\n        updateMode: manual\n`)
+fs.writeFileSync(home + '/patch.yml', `- insert:\n    - id: dsh-remote\n      name: ${JSON.stringify(path.join(installed, 'lib/boot.js'))}\n      config:\n        updateMode: manual\n`)
 fs.writeFileSync(home + '/registry.mjs', `import {readFileSync,appendFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const original=globalThis.fetch;

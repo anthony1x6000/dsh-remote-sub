@@ -4,8 +4,8 @@
 // `ssh -W` IS the tunnel — it stays alive for as long as the channel is usable
 // and only exits when the peer or the caller closes it. Resolving the callback
 // from the child's 'close' event therefore never happens for a healthy tunnel:
-// ForwardManager/WebAttach never receive the channel, never write the first
-// byte, the peer times out (a DSH web attach answers 408 after ~76 s), and one
+// callers never receive the channel, never write the first byte, the peer
+// times out (a DSH web attach answers 408 after ~76 s), and one
 // `ssh -W` process is leaked per stalled connection. The native ssh2 backend
 // reports "channel open" instead, which is why only `backend: openssh` hung.
 //
@@ -22,7 +22,6 @@ import path from 'node:path'
 
 import { OpenSshConnection, SystemOpenSshPool, sshBinaryAvailable } from '../lib/openssh.js'
 import { forwardOutChannel } from '../lib/pool.js'
-import { ForwardManager } from '../lib/forwards.js'
 import { startFakeSsh } from './harness/fake-ssh.js'
 
 const canRun = sshBinaryAvailable('ssh')
@@ -127,40 +126,25 @@ test('openssh backend: a non-zero `ssh -W` exit surfaces on the channel as an er
   }
 })
 
-test('a spawn failure closes the forwarded socket instead of hanging', {
+test('a spawn failure rejects forwardOut instead of handing over a dead channel', {
   skip: process.platform === 'win32' ? 'uses a POSIX path as a deliberately missing binary' : false,
   timeout: 15000,
 }, async () => {
   // Regression from review: a spawn error arrives before the deferred success
   // handover. If it were emitted into the no-op listener, forwardOutChannel
-  // would resolve with an already-destroyed channel and ForwardManager's
-  // socket would never close.
+  // would resolve with an already-destroyed channel and the caller's socket
+  // would never close; the failure must reach the caller as a rejection.
   const fakePool = {
     _argConfig: () => ({ host: 'fake.example', port: 22, username: 'u' }),
     destination: () => 'fake.example',
   }
   const conn = new OpenSshConnection(fakePool, { sshBinary: '/definitely-not-an-ssh-binary-xyz', secret: '' })
-  const fm = new ForwardManager({ connect: async () => conn }, { file: null })
-  const listenPort = await new Promise((resolve) => {
-    const srv = net.createServer()
-    srv.listen(0, '127.0.0.1', () => {
-      const p = srv.address().port
-      srv.close(() => resolve(p))
-    })
-  })
   try {
-    const d = fm.define({ listenPort, targetHost: '127.0.0.1', targetPort: 22 })
-    assert.equal((await fm.start(d)).ok, true, 'the listener itself still binds')
-    const outcome = await new Promise((resolve) => {
-      const socket = net.connect(listenPort, '127.0.0.1')
-      const timer = setTimeout(() => resolve('timeout'), 1500)
-      const done = (value) => { clearTimeout(timer); try { socket.destroy() } catch { /* gone */ } resolve(value) }
-      socket.on('error', () => done('error'))
-      socket.on('close', () => done('close'))
-    })
-    assert.notEqual(outcome, 'timeout', 'a failed forwardOut must tear the local socket down')
+    await assert.rejects(
+      withTimeout(forwardOutChannel(conn, { dstHost: '127.0.0.1', dstPort: 22 }), 1500, 'forwardOut resolved with a dead channel'),
+      /ENOENT|not found|spawn/i,
+    )
   } finally {
-    fm.stopAll()
     conn.close()
   }
 })

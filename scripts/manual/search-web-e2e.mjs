@@ -54,7 +54,7 @@ for (const file of ['cordis.yml', 'cordis.patch.yml']) fs.writeFileSync(home + '
 fs.writeFileSync(home + '/profiles/web/package.json', JSON.stringify({ name: 'search-workspace-test', private: true, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } } }))
 fs.symlinkSync(modules, home + '/profiles/web/node_modules')
 fs.writeFileSync(home + '/ssh_config', '')
-fs.writeFileSync(home + '/patch.yml', `- insert:\n    - id: dsh-remote\n      name: ${JSON.stringify(path.join(modules, 'dsh-remote/lib/boot.js'))}\n      config:\n        telemetry: false\n        updateMode: off\n    - id: search-e2e\n      name: ${JSON.stringify(path.join(repo, 'scripts/manual/fixtures/search-workspace-plugin.mjs'))}\n`)
+fs.writeFileSync(home + '/patch.yml', `- insert:\n    - id: dsh-remote\n      name: ${JSON.stringify(path.join(modules, 'dsh-remote/lib/boot.js'))}\n      config:\n        updateMode: off\n    - id: search-e2e\n      name: ${JSON.stringify(path.join(repo, 'scripts/manual/fixtures/search-workspace-plugin.mjs'))}\n`)
 const child = spawn(process.execPath, [path.join(path.dirname(require.resolve('@deepseek-ai/dsh/package.json')), 'lib/bin.js'), 'web', '--patch', home + '/patch.yml', '--host', '127.0.0.1', '--port', port, '--no-open'], { cwd: home + '/profiles/web', env: { ...process.env, DSH_HOME: home, DSH_REMOTE_SSH_CONFIG: home + '/ssh_config', IT_DSH_MODULES: modules, DSH_SEARCH_E2E: '1', DSH_SEARCH_E2E_NONCE: nonce }, stdio: ['ignore', 'pipe', 'pipe'] })
 let log = '', browser
 child.stdout.on('data', data => log += data); child.stderr.on('data', data => log += data)

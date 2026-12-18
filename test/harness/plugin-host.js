@@ -36,10 +36,6 @@ export const DEFAULT_CONFIG = {
   useAgent: false, keyboardInteractive: false, autoPush: false, auditLog: false,
   encoding: 'utf-8', updateMode: 'off', updateCheckIntervalMs: 0,
   credentialFallback: 'refuse',
-  // The TUI layer is additive and belongs to its own tests (test/tui-*.test.js);
-  // off here so the ~90 route/tool tests never depend on a TUI profile being
-  // absent — the host API itself is still built and exposed (see `ctx.provide`).
-  tui: false,
 }
 
 /**

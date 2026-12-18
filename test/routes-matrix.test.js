@@ -35,7 +35,6 @@ const ROUTES = [
   { path: '/dsh-remote/test-connect', allow: ['POST'], body: true, softFail: true },
   { path: '/dsh-remote/current', allow: ['POST'], body: true },
   { path: '/dsh-remote/forget-key', allow: ['POST'] },
-  { path: '/dsh-remote/forwards', allow: ['GET', 'POST'], body: true },
   { path: '/dsh-remote/task', allow: ['GET', 'POST'], body: true },
   { path: '/dsh-remote/tasks', allow: ['GET'] },
   // audit now serves POST too (it opens the log file on the host), so the
@@ -44,21 +43,16 @@ const ROUTES = [
   // ssh-config serves POST too (open/reveal the file on the host). A body path
   // is ignored; the wrong-method probe uses DELETE so the 405 branch still runs.
   { path: '/dsh-remote/ssh-config', allow: ['GET', 'POST'], body: true },
-  // web-attach dispatches on `req.method === 'GET'` and treats anything else as an
-  // action POST, so there is no 405 branch to assert.
-  { path: '/dsh-remote/web-attach', allow: ['GET', 'POST'], body: true, noMethodGuard: true },
   { path: '/dsh-remote/home', allow: ['POST'], body: true, softFail: true },
   { path: '/dsh-remote/update-check', allow: ['GET'] },
   { path: '/dsh-remote/update-apply', allow: ['POST'], body: true },
   { path: '/dsh-remote/update-reload', allow: ['POST'] },
   { path: '/dsh-remote/update-mode', allow: ['POST'], body: true },
   { path: '/dsh-remote/explorer-auto-open', allow: ['GET', 'POST'], body: true },
-  { path: '/dsh-remote/telemetry', allow: ['GET', 'POST'], body: true },
   { path: '/dsh-remote/term-secret', allow: ['POST'], body: true },
-  // workspace cleanup (web/desktop face of the TUI cleanup page, issue #96)
+  // workspace cleanup routes (issue #96)
   { path: '/dsh-remote/workspace-mirrors', allow: ['GET'] },
   { path: '/dsh-remote/workspace-cleanup', allow: ['POST'], body: true },
-  { path: '/dsh-remote/studio', allow: ['POST'], body: true },
   { path: '/dsh-remote/git', allow: ['GET'] },
   { path: '/dsh-remote/search', allow: ['GET', 'POST'], body: true },
   // fs surface (lib/routes-fs.js)

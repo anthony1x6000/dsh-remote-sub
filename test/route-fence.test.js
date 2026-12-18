@@ -3,12 +3,12 @@
 // (DSH's `requestRejection` is wired only to `/api` and the `/api/remote.mux`
 // upgrade). That made every mutating route reachable cross-site as a "simple
 // request": a `text/plain` POST needs no CORS preflight, so any page the user
-// happened to visit could define a port forward, rewrite the machine registry,
-// or trigger `update-apply` (install a package + reload the plugin).
+// happened to visit could rewrite the machine registry or trigger
+// `update-apply` (install a package + reload the plugin).
 //
 // Measured before the fix (dsh 0.1.5-rc.2, live 127.0.0.1:3080):
-//   POST /dsh-remote/forwards  Origin: https://evil.example.com  ->  200, and
-//   the definition really landed in forwards.json.
+//   POST /dsh-remote/machines  Origin: https://evil.example.com  ->  200, and
+//   the machine update really landed in machines.json.
 //   GET  /dsh-remote/machines  Host: evil.com                    ->  200, leaking
 //   host/user/port/workspace (DNS rebinding needs no Origin at all).
 // For contrast the same requests against DSH's own `/api` returned 403.
@@ -48,7 +48,7 @@ function route(connection) {
   let calls = 0
   const inner = {
     kind: 'exact',
-    path: '/dsh-remote/forwards',
+    path: '/dsh-remote/machines',
     handler: async (_req, res) => {
       calls++
       res.writeHead(200)
@@ -66,7 +66,7 @@ test('cross-site simple request is rejected (no preflight needed to reach us)', 
   await guarded.handler(makeReq({
     method: 'POST',
     headers: { ...LOOPBACK, origin: 'https://evil.example.com', 'content-type': 'text/plain' },
-    body: { action: 'define', listenPort: 3399 },
+    body: { action: 'update', id: 'm-1', host: '10.0.0.9' },
   }), res)
   assert.equal(res.statusCode, 403, 'a cross-origin page must not reach the handler')
   assert.equal(calls(), 0, 'the handler must never run')

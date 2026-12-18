@@ -131,14 +131,14 @@ test('applyUpdate installs the tarball and marks the version', async () => {
 })
 
 test('applyUpdate installs .cjs helpers and nested lib files', async () => {
-  // ★ 回归：0.8.92 给 web-attach.js 加了 `import './posix-shell.cjs'`，而更新器
+  // ★ 回归：插件给一个模块加了 `import './posix-shell.cjs'`，而更新器
   // 只复制顶层 `lib/*.js` 且跳过子目录。自动更新落盘后，下次启动 import 就抛
   // ERR_MODULE_NOT_FOUND，整个插件一条 entry 都激活不了（0.8.92 实测）。
   const dir = makeInstall()
   const files = {
     ...NEW_FILES,
     'lib/posix-shell.cjs': 'module.exports = { posixViaSh: (command) => command }\n',
-    'lib/tui/scene.js': 'export const scene = 1\n',
+    'lib/nested/scene.js': 'export const scene = 1\n',
   }
   try {
     const res = await applyUpdate('0.2.0', {
@@ -146,9 +146,9 @@ test('applyUpdate installs .cjs helpers and nested lib files', async () => {
       fetchImpl: makeFetch({ version: '0.2.0', tarball: makeTarball(files) }),
     })
     assert.equal(readFileSync(path.join(dir, 'lib', 'posix-shell.cjs'), 'utf8'), files['lib/posix-shell.cjs'])
-    assert.equal(readFileSync(path.join(dir, 'lib', 'tui', 'scene.js'), 'utf8'), files['lib/tui/scene.js'])
+    assert.equal(readFileSync(path.join(dir, 'lib', 'nested', 'scene.js'), 'utf8'), files['lib/nested/scene.js'])
     assert.ok(res.changed.includes('lib/posix-shell.cjs'), res.changed.join(','))
-    assert.ok(res.changed.includes('lib/tui/scene.js'), res.changed.join(','))
+    assert.ok(res.changed.includes('lib/nested/scene.js'), res.changed.join(','))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -354,20 +354,20 @@ test('a rollback failure retains the backup and reports the original failure', a
 //      up claiming a version whose tree was not what shipped.
 
 test('rollback attempts every file even when one restore fails (ENOTDIR)', async () => {
-  // Verified defect: the old tree ships the extension-less FILE `lib/tui`,
-  // the new tarball turns that path into a directory (lib/tui/helper.js).
+  // Verified defect: the old tree ships the extension-less FILE `lib/nested`,
+  // the new tarball turns that path into a directory (lib/nested/helper.js).
   // The install dies ENOTDIR right after lib/index.js landed, and the
   // reverse-order rollback meets the never-existed helper.js FIRST:
-  // rmSync(lib/tui/helper.js) throws ENOTDIR again (its parent is still the
+  // rmSync(lib/nested/helper.js) throws ENOTDIR again (its parent is still the
   // old file), and the loop used to give up right there — index.js and
   // client.js stayed NEW while package.json stayed OLD. The rollback must
   // attempt EVERY file independently, keep the first failure in the error
   // message, and still restore the rest so the tree ends fully old.
   const dir = makeInstall()
-  writeFileSync(path.join(dir, 'lib', 'tui'), 'export const oldTuiFile = 1\n')
+  writeFileSync(path.join(dir, 'lib', 'nested'), 'export const oldNestedFile = 1\n')
   const files = {
     ...NEW_FILES,
-    'lib/tui/helper.js': '// NEW HELPER\n' + 'z'.repeat(180) + '\n',
+    'lib/nested/helper.js': '// NEW HELPER\n' + 'z'.repeat(180) + '\n',
   }
   try {
     // WHICH step dies first is platform-specific: POSIX reaches the install hop
@@ -383,7 +383,7 @@ test('rollback attempts every file even when one restore fails (ENOTDIR)', async
       (error) => {
         failure = error
         // Both platform shapes name the blocking path (see the comment above).
-        return /lib[\\/]tui[\\/]helper\.js/.test(String((error && error.message) || error))
+        return /lib[\\/]nested[\\/]helper\.js/.test(String((error && error.message) || error))
       },
     )
     // On the unfixed code index.js stayed NEW here — this is the red case.
@@ -392,7 +392,7 @@ test('rollback attempts every file even when one restore fails (ENOTDIR)', async
     assert.equal(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')).version, '0.1.0')
     // The blocking old file itself is untouched: the install failed before
     // stale-file cleanup could run, so the fully-old tree keeps it.
-    assert.equal(readFileSync(path.join(dir, 'lib', 'tui'), 'utf8'), 'export const oldTuiFile = 1\n')
+    assert.equal(readFileSync(path.join(dir, 'lib', 'nested'), 'utf8'), 'export const oldNestedFile = 1\n')
     assert.equal(existsSync(path.join(dir, '.dsh-remote-updated')), false)
     // A restore that keeps failing keeps the backup for manual recovery. On
     // Windows the install dies BEFORE the legacy hop, so every restore
@@ -643,12 +643,12 @@ test('clearSelfModuleCache evicts .cjs helpers and nested lib modules too', () =
   // 也进 require.cache，只清顶层 `.js` 会让热切换继续跑旧模块。
   const dir = mkdtempSync(path.join(tmpdir(), 'dsh-remote-clear-cjs-'))
   try {
-    mkdirSync(path.join(dir, 'lib', 'tui'), { recursive: true })
+    mkdirSync(path.join(dir, 'lib', 'nested'), { recursive: true })
     writeFileSync(path.join(dir, 'lib', 'posix-shell.cjs'), 'module.exports = {}\n')
-    writeFileSync(path.join(dir, 'lib', 'tui', 'scene.js'), 'export const scene = 1\n')
+    writeFileSync(path.join(dir, 'lib', 'nested', 'scene.js'), 'export const scene = 1\n')
     const urls = [
       pathToFileURL(path.join(dir, 'lib', 'posix-shell.cjs')).href,
-      pathToFileURL(path.join(dir, 'lib', 'tui', 'scene.js')).href,
+      pathToFileURL(path.join(dir, 'lib', 'nested', 'scene.js')).href,
     ]
     const loadCache = new Map(urls.map((url) => [url, { stub: true }]))
     assert.equal(clearSelfModuleCache({ internal: { loadCache } }, dir), 2)
