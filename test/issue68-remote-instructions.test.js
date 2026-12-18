@@ -270,6 +270,7 @@ test('the prompt section survives an offline machine and simply omits the index'
     assert.match(text1, /lucas@127\.0\.0\.11/)
     assert.ok(text1.includes(mirrorDir), 'prompt section should name the local mirror directory so the model recognizes its cwd')
     assert.match(text1, /rw_download/, 'prompt section should mention rw_download for fetching individual remote files')
+    assert.ok(text1.length < 1300, 'remote prompt must stay terse; it is injected every turn')
     assert.doesNotMatch(text1, /Remote instruction files/, 'no index while the scan has not completed')
     // Give the (failing) background scan a moment, then re-assemble: still no
     // index, and the negative cache keeps it fast and quiet.
