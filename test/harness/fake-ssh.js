@@ -4,7 +4,7 @@
 // choices — pure logic (95-100% covered, no SSH) or "connect to a closed port and
 // assert it failed" (38% of lib/index.js). Every branch that matters to a user
 // (list/read/write/stat/mkdir/remove/move/sync/search/upload/download/exec/
-// forwards/terminal) lives on the other side of that connection, so it was simply
+// terminal) lives on the other side of that connection, so it was simply
 // untested. This server speaks enough of the protocol to exercise them for real:
 // password / publickey / keyboard-interactive auth, `exec`, PTY shells, and an
 // in-memory SFTP filesystem.
@@ -276,9 +276,9 @@ export async function startFakeSsh(opts = {}) {
       return ctx.reject(['password', 'publickey', 'keyboard-interactive'])
     })
     client.on('ready', () => {
-      // direct-tcpip: what a port forward uses (`rw_forward`, /forwards). The fake
-      // server really dials the requested target, so a test can forward to a local
-      // echo server and prove bytes come back.
+      // direct-tcpip: what `forwardOut` uses. The fake server really dials the
+      // requested target, so a test can forward to a local echo server and prove
+      // bytes come back.
       client.on('tcpip', (accept, reject, info) => {
         const upstream = net.connect(info.destPort, info.destIP, () => {
           const channel = accept()

@@ -45,7 +45,7 @@ function statusSnapshot(overrides = {}) {
     connected: false, workspace: '/srv/proj', localMirror: '',
     activeSource: 'machine', sessionMode: 'standby', sessionRemotePath: '',
     machines: [], hostKeyMode: 'off', hostKeyKnown: false,
-    forwards: [], auditEnabled: false, backend: 'keychain', platform: 'posix',
+    auditEnabled: false, backend: 'keychain', platform: 'posix',
     shell: 'native', gitBash: '',
     ...overrides,
   }
@@ -651,7 +651,6 @@ test('status() reports the current machine through the contract field machineId'
     assert.equal(status.currentId, 'm-1')
     assert.equal(status.host, '10.0.0.9')
     assert.equal(typeof status.connected, 'boolean')
-    assert.ok(Array.isArray(status.forwards))
   } finally { await host.dispose() }
 })
 

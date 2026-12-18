@@ -32,7 +32,6 @@ function stub({ probe = { ok: true, latencyMs: 42, host: '10.0.0.7', user: 'depl
     }
     if (u.includes('/dsh-remote/current')) return reply({ ok: true, currentId: MACHINE.id })
     if (u.includes('/dsh-remote/test-connect')) return reply(probe)
-    if (u.includes('/dsh-remote/forwards')) return reply({ forwards: [] })
     if (u.includes('/dsh-remote/audit')) return reply({ ok: true, auditEnabled: false, lines: [] })
     if (u.includes('/dsh-remote/web-attach')) return reply({ ok: true, attach: null, attaches: [], deploys: [] })
     if (u.includes('/dsh-remote/update-check')) return reply({ ok: true, current: '9.9.9', latest: '9.9.9', updateAvailable: false, updateMode: 'off' })

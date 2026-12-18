@@ -2,8 +2,8 @@
 // dsh-remote — real-machine integration test (opt-in, NOT part of npm test).
 //
 // Drives the plugin's apply() with a mocked cordis ctx against a REAL SSH host:
-// every route, tool, the TOFU guard, the audit log, port forwarding and the
-// conflict-aware sync all run against live ssh2 + SFTP. This is the
+// every route, tool, the TOFU guard, the audit log and the conflict-aware sync
+// all run against live ssh2 + SFTP. This is the
 // "verify third-party callback contracts against the real runtime" gate the
 // dev standards demand (the v0.6.7 bug class: unit mocks hid a real contract).
 //
@@ -20,7 +20,6 @@ import { EventEmitter } from 'node:events'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
-import net from 'node:net'
 import { apply } from '../lib/index.js'
 
 const HOME = homedir()
@@ -121,13 +120,6 @@ async function toolExec(tool, name, args) {
   return t.execute(args || {})
 }
 
-async function freePort() {
-  return new Promise((res) => {
-    const s = net.createServer()
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)) })
-  })
-}
-
 const SCRATCH = '/tmp/dsh-remote-it-' + Date.now()
 
 async function main() {
@@ -171,7 +163,7 @@ async function main() {
   {
     const { status, json } = await dispatch(routes, 'GET', '/dsh-remote/status')
     check('GET /status', status === 200 && json && json.host === config.host, JSON.stringify(json && json.host))
-    check('status exposes workspace + machines + forwards + auditEnabled', json && json.workspace === config.workspace && Array.isArray(json.machines) && Array.isArray(json.forwards) && typeof json.auditEnabled === 'boolean')
+    check('status exposes workspace + machines + auditEnabled', json && json.workspace === config.workspace && Array.isArray(json.machines) && typeof json.auditEnabled === 'boolean')
   }
   // 2. real SSH connect via test-connect (TOFU records the host key)
   {
@@ -293,37 +285,7 @@ async function main() {
     check('rw_push dryRun says WOULD', /WOULD upload/.test(p2.text), p2.text.slice(0, 120))
     await toolExec(tool, 'rw_pick_workspace', { path: orig })
   }
-  // 15. port forwarding: local tunnel to the remote's own sshd
-  {
-    const port = await freePort()
-    const def = await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'define', listenPort: port, targetHost: '127.0.0.1', targetPort: config.port, direction: 'local', autoStart: false })
-    check('forward define', def.status === 200 && def.json && def.json.ok === true, def.json && def.json.error)
-    const id = def.json.forward.id
-    const st = await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'start', id })
-    check('forward start (real ssh2 forwardOut)', st.status === 200 && st.json.forwards.find((f) => f.id === id).active === true, st.json && st.json.error)
-    const banner = await new Promise((resolve) => {
-      const s = net.connect(port, '127.0.0.1', () => {})
-      let buf = ''
-      s.on('data', (d) => { buf += d.toString(); if (buf.includes('\n')) { s.destroy(); resolve(buf.trim()) } })
-      s.on('error', () => resolve(''))
-      setTimeout(() => { try { s.destroy() } catch {}; resolve(buf.trim()) }, 5000)
-    })
-    check('local forward reaches the remote sshd (SSH-2.0 banner)', banner.startsWith('SSH-'), JSON.stringify(banner.slice(0, 30)))
-    await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'stop', id })
-    await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'remove', id })
-    // reverse forward (environment-dependent: needs AllowTcpForwarding on the remote)
-    const rport = await freePort()
-    const rd = await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'define', listenPort: rport, targetHost: '127.0.0.1', targetPort: 22, direction: 'reverse', autoStart: false })
-    const rst = await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'start', id: rd.json.forward.id })
-    if (rst.status === 200 && rst.json.forwards.find((f) => f.id === rd.json.forward.id).active) {
-      check('reverse forward start (openssh_forwardIn)', true)
-      await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'stop', id: rd.json.forward.id })
-    } else {
-      skip('reverse forward', '远端 sshd 不允许反向转发（AllowTcpForwarding）: ' + ((rst.json && rst.json.error) || 'active=false'))
-    }
-    await dispatch(routes, 'POST', '/dsh-remote/forwards', { action: 'remove', id: rd.json.forward.id })
-  }
-  // 16. forget-key → reconnect re-records (TOFU lifecycle)
+  // 15. forget-key → reconnect re-records (TOFU lifecycle)
   {
     const fk = await dispatch(routes, 'POST', '/dsh-remote/forget-key')
     check('forget-key', fk.status === 200 && fk.json && fk.json.ok === true)
@@ -332,7 +294,7 @@ async function main() {
     const rc = await dispatch(routes, 'POST', '/dsh-remote/test-connect', { host: config.host, port: config.port, username: config.username, password: config.password, privateKeyPath: config.privateKeyPath, passphrase: config.passphrase })
     check('reconnect after forget-key re-records', rc.status === 200 && rc.json && rc.json.ok === true && JSON.stringify(readFileSync(kh, 'utf8')).includes(`${config.host}:${config.port}`), rc.json && rc.json.error)
   }
-  // 17. audit log + ssh-config + tasks + commands + prompt
+  // 16. audit log + ssh-config + tasks + commands + prompt
   {
     const a = await dispatch(routes, 'GET', '/dsh-remote/audit?limit=50')
     check('audit log has entries', a.status === 200 && a.json.lines.length > 0, 'count=' + (a.json && a.json.lines.length))
@@ -349,7 +311,7 @@ async function main() {
     // with a real mirror cwd, because with no promptContext it is intentionally
     // empty — a local session must get no remote section at all.)
   }
-  // 18. remote `@` completion (issue #39) against the REAL host
+  // 17. remote `@` completion (issue #39) against the REAL host
   //
   // A remote session's cwd is its local MIRROR directory — which is deliberately
   // EMPTY here — so `@` must be answered from the remote tree over SFTP while a
@@ -408,7 +370,7 @@ async function main() {
     const relRead = await toolExec(tool, 'rw_list_dir', { path: aDir ? aDir.path : '' })
     check('rw_list_dir accepts a workspace-relative path', typeof relRead.text === 'string' && !/not found|error/i.test(relRead.text.slice(0, 200)), relRead.text.slice(0, 100))
   }
-  // 19. ~/.ssh/config ALIAS over a REAL connection (issue #38)
+  // 18. ~/.ssh/config ALIAS over a REAL connection (issue #38)
   //
   // The machine exists ONLY as an alias in a scratch ~/.ssh/config: host, port,
   // user and key come from that file at connect time, and the registry must keep
@@ -446,7 +408,7 @@ async function main() {
       rmSync(home, { recursive: true, force: true })
     }
   }
-  // 20. cleanup effects (plugin stop) must not throw
+  // 19. cleanup effects (plugin stop) must not throw
   {
     let threw = false
     try {

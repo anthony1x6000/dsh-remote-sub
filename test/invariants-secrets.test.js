@@ -45,7 +45,6 @@ const SAFE_CALLS = [
   { path: '/dsh-remote/ssh-config', method: 'GET' },
   { path: '/dsh-remote/audit', method: 'GET' },
   { path: '/dsh-remote/tasks', method: 'GET' },
-  { path: '/dsh-remote/forwards', method: 'GET' },
   { path: '/dsh-remote/update-check', method: 'GET' },
   { path: '/dsh-remote/web-attach', method: 'GET' },
   { path: '/dsh-remote/term/list', method: 'GET' },
@@ -57,7 +56,6 @@ const SAFE_CALLS = [
   { path: '/dsh-remote/write', body: { path: '/tmp/x', content: 'x' } },
   { path: '/dsh-remote/fs', body: { op: 'mkdir', path: '/tmp/y' } },
   { path: '/dsh-remote/term/open', body: {} },
-  { path: '/dsh-remote/forwards', body: { action: 'define', listenPort: 46999, targetHost: '127.0.0.1', targetPort: 1 } },
   { path: '/dsh-remote/machines', body: { action: 'update', id: MACHINE.id, host: MACHINE.host, username: 'root' } },
   { path: '/dsh-remote/machines', body: { action: 'delete', id: 'm-nope' } },
 ]

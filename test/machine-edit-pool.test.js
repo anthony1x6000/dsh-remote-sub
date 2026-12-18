@@ -1,12 +1,12 @@
 // Regression: editing the machine the pool is CURRENTLY bound to must re-point
 // the live pool, not just the registry file.
 //
-// The pool keeps the target it was APPLIED with, and forwards.start() / every
-// rw_* call dials through it. The settings save path only wrote the registry and
-// rebound mirrors, so after changing a machine's host the settings page showed
-// the new address while 启动 still connected to the old one — exactly the
-// "modified the host, saved, but 启动 says ssh: connect to host <old>: Host is
-// down" report.
+// The pool keeps the target it was APPLIED with, and every rw_* call dials
+// through it. The settings save path only wrote the registry and rebound
+// mirrors, so after changing a machine's host the settings page showed the new
+// address while a tool call still connected to the old one — exactly the
+// "modified the host, saved, but connecting says ssh: connect to host <old>:
+// Host is down" report.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHost, machine } from './harness/plugin-host.js'

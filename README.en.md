@@ -64,14 +64,6 @@ The terminal starts in the session's remote directory. A pixel fish welcomes you
 
 Persist what this task taught you (build commands, machine quirks, dead ends) with `rw_memory_write` into the local memory hub; the next session recalls it automatically. Project memories are shared across machines (open the same project on another host and they are there), and writes pass a credential red line first. See the detailed reference for the full memory section.
 
-### Port forwarding (SSH tunnels)
-
-Open the listener on the side that initiates the connection: a listener here is a local forward (`ssh -L`); one on the remote is a reverse forward (`ssh -R`). Run several at once. Each forward names its **host**, so you can define a tunnel for a machine that is not connected yet and start it once that machine is. Every forward can be edited in place — direction, ports, target or owning host; a running one is stopped first and restarted with the new settings. Tick auto reconnect per row to restore only the forwards that were running, scoped to their machine — enabling it for a reverse forward first warns that the remote will listen again.
-
-Upgrading from an older version: auto-reconnect entries that predate `lastActive` are paused and marked "Re-confirm" in the row; tick them again to opt back in (reverse forwards also need the remote-listening warning acknowledged).
-
-<img src="docs/shots/port-forwards.png" alt="Port forwarding panel with local/reverse directions, per-row auto reconnect and the add form" width="900"/>
-
 ### Optional tailcat transport
 
 Instead of reaching an SSH port over the network directly, a machine can dial through [tailcat](https://github.com/tailscale/tailcat), which carries SSH over Tailscale's WireGuard data plane without the Tailscale control plane. Run `tailcat serve <ssh-port>` on the remote, then put its `tc...` address (and optionally a tailcat key or binary path) on the machine in Settings → Remote workspaces. The machine switches to the system-OpenSSH backend and uses `tailcat` as its `ProxyCommand`; credentials, host keys and SFTP stay unchanged. tailcat is an external CLI you install yourself (pin a version — its interface has no stability guarantee), and the address is a credential: keep it private and prefer a saved server key with `--allow`.

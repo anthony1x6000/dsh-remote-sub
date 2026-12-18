@@ -35,7 +35,6 @@ const ROUTES = [
   { path: '/dsh-remote/test-connect', allow: ['POST'], body: true, softFail: true },
   { path: '/dsh-remote/current', allow: ['POST'], body: true },
   { path: '/dsh-remote/forget-key', allow: ['POST'] },
-  { path: '/dsh-remote/forwards', allow: ['GET', 'POST'], body: true },
   { path: '/dsh-remote/task', allow: ['GET', 'POST'], body: true },
   { path: '/dsh-remote/tasks', allow: ['GET'] },
   // audit now serves POST too (it opens the log file on the host), so the
