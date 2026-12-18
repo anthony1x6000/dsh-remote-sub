@@ -60,10 +60,6 @@ dsh plugin --profile web add "github:anthony1x6000/dsh-remote-sub#main"
 
 <img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-terminal.png" alt="DSH 远程终端：像素鱼欢迎图与实际 SSH 命令输出" width="1000"/>
 
-### 跨会话共享记忆
-
-把这次任务学到的东西（构建命令、机器怪癖、踩过的坑）用 `rw_memory_write` 存进本地记忆 hub，下次会话自动召回；项目记忆跨机器共享（换一台机器打开同一项目依然可见），写入前有凭据红线扫描。详见详细参考的「共享记忆」。
-
 ### 可选的 tailcat 传输
 
 机器可以不直接连 SSH 端口，而是通过 [tailcat](https://github.com/tailscale/tailcat) 拨号：它借助 Tailscale 的 WireGuard 数据面承载 SSH，不需要 Tailscale 控制面。在远端运行 `tailcat serve <ssh-port>`，然后在 设置 → 远程工作区 的机器里填入它的 `tc...` 地址（可选再填 tailcat 密钥或可执行文件路径）。该机器会自动切到系统 OpenSSH 后端，并用 `tailcat` 作为 `ProxyCommand`；凭据、主机密钥和 SFTP 都保持不变。tailcat 是需要自行安装的外部 CLI（请固定版本——它的接口不稳定），地址本身是凭据：请保密，并优先使用已保存的服务器密钥配合 `--allow`。

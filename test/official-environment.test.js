@@ -82,7 +82,7 @@ for (const serviceName of ['toolEnvironments', 'toolExecHosts']) test(serviceNam
   assert.deepEqual(h.calls, [{ session: 'remote', target: { host: 'ssh-fixture-a', cwd: '/var/work/project' } }])
   assert.equal(h.restrictions.filter(filter => filter.deny).length, 1)
   const deny = h.restrictions.find(filter => filter.deny).deny
-  assert.ok(deny.includes('rw_exec') && deny.includes('rw_read_file') && deny.includes('rw_memory_peer'))
+  assert.ok(deny.includes('rw_exec') && deny.includes('rw_read_file') && deny.includes('rw_sync'))
   assert.equal(deny.includes('rw_environment'), false)
   assert.equal(h.host.tools.has('rw_environment'), true)
   assert.match(h.host.sections[0].text({ agent: h.agent }), /Official SSH execution environment/)

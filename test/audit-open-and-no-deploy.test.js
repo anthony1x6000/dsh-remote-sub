@@ -34,8 +34,8 @@ test('the deploy/health-check tool is no longer registered', async () => {
   const host = await createHost()
   try {
     assert.equal(host.tools.has('rw_deploy_probe'), false, 'rw_deploy_probe must be gone')
-    // 26 tools remain: the core set + 5 rw_memory_* + rw_environment.
-    assert.equal(host.tools.size, 26, `expected 26 rw_* tools, got ${host.tools.size}: ${[...host.tools.keys()].join(', ')}`)
+    // 21 tools remain: the core set + rw_environment.
+    assert.equal(host.tools.size, 21, `expected 21 rw_* tools, got ${host.tools.size}: ${[...host.tools.keys()].join(', ')}`)
   } finally {
     await host.dispose()
   }

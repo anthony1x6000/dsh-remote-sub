@@ -60,10 +60,6 @@ The terminal starts in the session's remote directory. A pixel fish welcomes you
 
 <img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-terminal.png" alt="Native remote terminal with pixel fish and actual SSH command output" width="1000"/>
 
-### Shared memories across sessions
-
-Persist what this task taught you (build commands, machine quirks, dead ends) with `rw_memory_write` into the local memory hub; the next session recalls it automatically. Project memories are shared across machines (open the same project on another host and they are there), and writes pass a credential red line first. See the detailed reference for the full memory section.
-
 ### Optional tailcat transport
 
 Instead of reaching an SSH port over the network directly, a machine can dial through [tailcat](https://github.com/tailscale/tailcat), which carries SSH over Tailscale's WireGuard data plane without the Tailscale control plane. Run `tailcat serve <ssh-port>` on the remote, then put its `tc...` address (and optionally a tailcat key or binary path) on the machine in Settings → Remote workspaces. The machine switches to the system-OpenSSH backend and uses `tailcat` as its `ProxyCommand`; credentials, host keys and SFTP stay unchanged. tailcat is an external CLI you install yourself (pin a version — its interface has no stability guarantee), and the address is a credential: keep it private and prefer a saved server key with `--allow`.
