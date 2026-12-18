@@ -26,12 +26,12 @@ function makeTrees(candidateFiles, installedFiles) {
   return { dir, cand, inst }
 }
 
-const SHIPPED = ['lib/index.js', 'lib/util.js', 'lib/tui/scene.js', 'package.json']
+const SHIPPED = ['lib/index.js', 'lib/util.js', 'lib/nested/scene.js', 'package.json']
 
 const GOOD_CANDIDATE = {
   'lib/index.js': "export { util } from './util.js'\nexport { scene } from './tui/scene.js'\n",
   'lib/util.js': 'export const util = 1\n',
-  'lib/tui/scene.js': "import { util } from '../util.js'\nexport const scene = 2\n",
+  'lib/nested/scene.js': "import { util } from '../util.js'\nexport const scene = 2\n",
   'package.json': '{"name":"dsh-remote","version":"9.9.9"}',
 }
 
@@ -43,10 +43,10 @@ test('clean application: no findings', () => {
 
 test('#126 signature: files the old updater never installed are flagged missing', () => {
   const halfApplied = { ...GOOD_CANDIDATE }
-  delete halfApplied['lib/tui/scene.js']
+  delete halfApplied['lib/nested/scene.js']
   const { dir, cand, inst } = makeTrees(GOOD_CANDIDATE, halfApplied)
   const r = auditAppliedTree(cand, inst, SHIPPED)
-  assert.deepEqual(r.missing, ['lib/tui/scene.js'])
+  assert.deepEqual(r.missing, ['lib/nested/scene.js'])
   // …and the dangling reference from index.js shows up in the SAME verdict
   assert.ok(r.unresolved.some((u) => u.includes("./tui/scene.js")), 'index.js -> ./tui/scene.js must be reported')
   rmSync(dir, { recursive: true, force: true })

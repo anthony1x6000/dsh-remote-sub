@@ -1,4 +1,4 @@
-// Host-side in-process API (`ctx.dshRemote`) — contract tests (docs/tui.md §3).
+// Host-side in-process API (`ctx.dshRemote`) — contract tests (apiVersion 1).
 //
 // Two layers:
 //  1. `createHostApi(deps)` with FAKE deps — proves the contract shaping on its
