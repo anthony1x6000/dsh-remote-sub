@@ -119,12 +119,10 @@ jobs:
             export IT_PICKER_ARTIFACTS="$IT_AGENT_ARTIFACTS/picker"
             export IT_SEARCH_ARTIFACTS="$IT_AGENT_ARTIFACTS/search"
             export IT_GIT_ARTIFACTS="$IT_AGENT_ARTIFACTS/git"
-            export IT_IDE_ARTIFACTS="$IT_AGENT_ARTIFACTS/ide"
             export IT_TERMINAL_ARTIFACTS="$IT_AGENT_ARTIFACTS/terminal"
             node scripts/manual/directory-picker-web-e2e.mjs
             node scripts/manual/search-web-e2e.mjs
             node scripts/manual/git-web-e2e.mjs
-            node scripts/manual/ide-web-e2e.mjs
             export IT_EDITOR_ARTIFACTS="$IT_AGENT_ARTIFACTS/editor"
             node scripts/manual/highlighted-editor-web-e2e.mjs
             node scripts/manual/terminal-web-e2e.mjs
