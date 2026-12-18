@@ -242,7 +242,7 @@ Agent 浏览器验收新增原生“工作区文件”点击：在任务完成�
 - `test/auto-update.test.js` 和 `test/update-routes.test.js` 验证运行中启停、并发去重、失败退避、落盘未切换、卸载保护与无 registry 请求的状态轮询。`scripts/manual/auto-update-web-e2e.mjs` 在隔离的真实 DSH 进程中开启自动模式，用实际候选 tgz 完成下载和 Loader 热切换，整个过程不请求手动更新。Agent CI 的三个宿主原生路径均执行此验收。
 
 
-## 10. 日常开发与 IDE 布局
+## 10. 日常开发布局
 
 下列脚本默认验证 `IT_DSH_MODULES` 中实际安装的候选包，使用独立临时 profile 和 loopback SSH，不读写用户项目。`IT_BROWSER_MODULES` 指向 Playwright，`CHROMIUM_PATH` 指向 Chromium；各脚本退出时回收其宿主及 SSH 服务。
 
@@ -251,10 +251,9 @@ Agent 浏览器验收新增原生“工作区文件”点击：在任务完成�
 | `scripts/manual/directory-picker-web-e2e.mjs` | 桌面、低高度、手机的列表可见行数、键盘选择和路径确认 | `IT_PICKER_ARTIFACTS` |
 | `scripts/manual/search-web-e2e.mjs` | 未展开目录内的文件/目录、实际扫描进度、内容行跳转、停止、空结果、手机布局 | `IT_SEARCH_ARTIFACTS` |
 | `scripts/manual/git-web-e2e.mjs` | 真实远端仓库、工作区与暂存区差异、行号打开真实远端文件 | `IT_GIT_ARTIFACTS` |
-| `scripts/manual/ide-web-e2e.mjs` | 三栏位置、原生节点与未保存草稿保留、运行中 GCC 任务、列宽、窄屏和多会话隔离 | `IT_IDE_ARTIFACTS` |
 | `scripts/manual/terminal-web-e2e.mjs` | 原生终端、像素鱼、真实 OpenSSH/PTY 输入输出及仅远端落盘 | `IT_TERMINAL_ARTIFACTS` |
 
-开发源码覆盖模式需显式设置相应 `IT_SEARCH_SOURCE=1`、`IT_GIT_SOURCE=1`、`IT_IDE_SOURCE=1` 或 `IT_TERMINAL_SOURCE=1`；正式候选验收不设置这些开关。不能将源码测试作为发布包已通过的证据。
+开发源码覆盖模式需显式设置相应 `IT_SEARCH_SOURCE=1`、`IT_GIT_SOURCE=1` 或 `IT_TERMINAL_SOURCE=1`；正式候选验收不设置这些开关。不能将源码测试作为发布包已通过的证据。
 
 `workspace-search.test.js` 覆盖任务归属、边界、增量结果、取消与真实 SFTP 操作并发；`workspace-search-ui.test.js` 覆盖迟到响应和范围、会话切换隔离。取消不释放尚未结束的真实操作槽位，不关闭共享连接。
 
@@ -262,13 +261,9 @@ Agent 浏览器验收新增原生“工作区文件”点击：在任务完成�
 
 `IT_AGENT_APPLIED_DIFF=1` 的 Agent 浏览器验收完整执行 7 步：读取 → 实际编译失败 → 拒绝不匹配编辑 → 成功编辑 → 编译 → 运行 → 汇报。DSH 0.2.0-rc.2 的工具运行器仅对顶层调用生成 `presentationMeta`，且不将其写入 `tool/ptc-dispatch`；这同时影响 PTC 的编辑和命令展示元数据。脚本按实际安装的 `@deepseek-ai/dsh-tools` 版本，仅对 **0.2.0-rc.2 + PTC** 验证真实执行结果、请求的前后替换片段、失败状态、没有虚假“已应用”标记以及模型消息不含 diff 元数据，并明确打印宿主限制；不跳过任务、不修补宿主、不把展示信息塞入模型输出。0.2.0 原生调用及已验收的 0.2.1-rc.5 / 0.2.2-rc.1 原生和 PTC 调用仍严格要求持久化的真实 diff、上下文和增删行数。没有元数据的记录只能回退为替换片段，不能据此推断完整已应用差异。
 
-`ide-mode.test.js` 验证列宽夹持、偏好持久化、可选宿主服务以及停靠后原始属性、inert 与 CSS 变量的完整恢复。IDE 通过兼容适配原生宿主面板，不复制会话 React 树；未来宿主标记变化可能需要更新适配。
-
 jsdiff 的最小源码集合保留原 BSD-3-Clause 许可；`node scripts/vendor-diff.mjs` 可从锁定的开发依赖重建，CI 比较结果。覆盖率门禁统计第一方代码，第三方源码不计入；整体与逐文件阈值保持不变。
 
-## IDE 欢迎与可编辑代码
-
-`ide-web-e2e.mjs` 检查无打开文件的初次进入、关闭最后一个文件后恢复欢迎页，以及 280/360/400px 会话栏的默认精简头部和“会话工具”展开态。几何与命中检查在同一浏览器帧中读取，验证标题、按钮、视图栏和第一条正文没有覆盖；运行中的 SSH/GCC 任务与原编辑节点、草稿继续保留。
+## 编辑器与高亮验证
 
 `scripts/manual/highlighted-editor-web-e2e.mjs` 从选定候选包中读取实际编辑组件，使用真实宿主 React、Shiki 与主题服务验证 C/JS/中文高亮、浅深色主题、字体/滚动/软换行行号对齐、选区、缩进、撤销重做、Chromium IME、诊断定位与大文件回退。默认测 `IT_DSH_MODULES` 中的安装包；源码验证需显式 `IT_EDITOR_SOURCE=1`，产物目录使用 `IT_EDITOR_ARTIFACTS`。不替换宿主文件或伪造 token。
 
@@ -297,7 +292,7 @@ IT_LOCAL_ARTIFACTS=/tmp/local-workspace-evidence \
 node scripts/manual/local-workspace-web-e2e.mjs
 ```
 
-该脚本使用脚本化模型决策，Agent、宿主原生 `write/edit/bash`、GCC、文件系统和本地 PTY 均真实执行；验证编译失败、修复、成功运行、生成文件链接、CRLF 保存、搜索和会话切换。证据包含截图、Agent 事件与 `verification.json`。不把脚本化模型称为真实模型验收。`ide-web-e2e.mjs` 同时回归两个 SSH 项目与本地项目切换。
+该脚本使用脚本化模型决策，Agent、宿主原生 `write/edit/bash`、GCC、文件系统和本地 PTY 均真实执行；验证编译失败、修复、成功运行、生成文件链接（由宿主查看器打开）、CRLF 保存、搜索和会话切换。证据包含截图、Agent 事件与 `verification.json`。不把脚本化模型称为真实模型验收。
 
 CI 的 0.2.1 / 0.2.2 native 流程设置 `IT_LOCAL_SOURCE=0`，对实际打包安装的候选包运行同一套本地浏览器验收；默认模式复制当前开发源码到隔离环境。
 

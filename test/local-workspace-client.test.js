@@ -58,15 +58,6 @@ test('local highlighted editor saves through local context and terminal ignores 
   } finally { ui.dispose() }
 })
 
-test('local sessions expose IDE mode without requiring any saved SSH host', async () => {
-  const ui = mountClient({ services: { sessions, sidebarRight: { mounted: { getSnapshot: () => 'a' }, openResourceIn() {} } }, fetch: async () => response({ mirrors: [] }) })
-  try {
-    const toggle = ui.body('conversation.session.header.actions')
-    const tree = await ui.settleComponent(toggle, { sessionId: 'a' })
-    assert.ok(tree); assert.equal(tree.props['data-rw-ide-toggle'], ''); assert.equal(tree.props.disabled, false)
-  } finally { ui.dispose() }
-})
-
 // A forced refresh (`refreshStatus({ force: true })`) must not reclassify a local
 // session as remote.
 //

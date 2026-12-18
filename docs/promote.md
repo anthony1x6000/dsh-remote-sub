@@ -9,31 +9,31 @@ Maintainer reference, updated 2026-11-20. Stable release: [1.3.0](https://github
 - Install: `dsh plugin --profile web add dsh-remote`
 - License: MIT
 - Runtime evidence: [`package.json`](../package.json), [`cordis.patch.yml`](../cordis.patch.yml), [`lib/index.js`](../lib/index.js), [testing and scope](testing.md).
-- Screenshot feed: [`screenshots.json`](../screenshots.json). Images live in this repository; the original promotional cover stays first, followed by the actual IDE and workflow screenshots.
+- Screenshot feed: [`screenshots.json`](../screenshots.json). Images live in this repository; the original promotional cover stays first, followed by the actual workflow screenshots.
 
 ## Positioning
 
-The core product is an SSH remote workspace for people and Agents to work on the same remote project. Describe host and project management, files, search, terminals, Git and remote Agent operations first. The optional IDE layout is a presentation choice within that workspace.
+The core product is an SSH remote workspace for people and Agents to work on the same remote project. Describe host and project management, files, search, terminals, Git and remote Agent operations first.
 
 ## Short descriptions
 
 English:
 
-> SSH remote workspaces for DSH with parallel projects across hosts, file browsing and editing, recursive search, terminals, Git diffs, and Agent tools to edit, build and test remotely. Optional IDE layout.
+> SSH remote workspaces for DSH with parallel projects across hosts, file browsing and editing, recursive search, terminals, Git diffs, and Agent tools to edit, build and test remotely.
 
 中文：
 
-> DSH 的 SSH 远程工作区：多主机项目并行、文件浏览与编辑、递归搜索、终端、Git 差异，以及 Agent 远程编辑、构建与测试；可选 IDE 布局。
+> DSH 的 SSH 远程工作区：多主机项目并行、文件浏览与编辑、递归搜索、终端、Git 差异，以及 Agent 远程编辑、构建与测试。
 
 GitHub About draft:
 
-> SSH remote workspaces for DeepSeek Harness: parallel projects across hosts, remote file browsing and editing, recursive search, terminals, Git diffs, and workspace-bound Agent tools to edit, build and test remotely. Optional IDE layout.
+> SSH remote workspaces for DeepSeek Harness: parallel projects across hosts, remote file browsing and editing, recursive search, terminals, Git diffs, and workspace-bound Agent tools to edit, build and test remotely.
 
 Use the project homepage as the About website. Keep the existing `dsh-plugin`, `deepseek-harness`, `dsh`, SSH/SFTP and remote topics; describe the actual integration without relying on a tool count that can become stale.
 
 ## Compatibility and claims
 
-- The IDE layout targets DSH Web. Native and PTC flows are tested on DSH 0.2.1-rc.5 and 0.2.2-rc.1; see the reference for older-host limitations.
+- The Web workspace UI targets DSH Web. Native and PTC flows are tested on DSH 0.2.1-rc.5 and 0.2.2-rc.1; see the reference for older-host limitations.
 - Each workspace binds its own SSH host and directory. Agent operations use remote tools; ordinary shell/Python filesystem IO remains local unless explicitly executed remotely or uploaded.
 - Do not claim a remote language server, VS Code extension host, debugger, or complete VS Code Remote architecture.
 - Automated tests and author verification are evidence, not a directory maintainer's endorsement or security certification.

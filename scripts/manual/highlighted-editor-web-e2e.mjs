@@ -1,7 +1,7 @@
 // Browser component contract using the selected host's real React, Shiki and
 // theme primitives. A disposable fixture exposes its own public module loader;
 // the installed host and plugin files are never patched. Remote save/navigation
-// integration remains covered separately by ide-web-e2e and agent-web-e2e.
+// integration remains covered separately by agent-web-e2e.
 import * as fs from 'node:fs'
 import { e2ePort } from './lib/free-port.mjs'
 import os from 'node:os'
