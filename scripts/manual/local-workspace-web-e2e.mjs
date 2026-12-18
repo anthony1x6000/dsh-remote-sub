@@ -83,7 +83,7 @@ try {
   assert.ok(await page.locator('[data-rw-file]:visible [data-rw-highlight-editor] span[style*="color"]').count(), 'real code highlighting must remain visible')
   await openFiles()
   await page.getByRole('button', { name: '搜索本地工作区', exact: true }).click()
-  await page.locator('.dsh-rw-search-panel input[type=search]').fill('find-me')
+  await page.locator('.dsh-rw-search-controls input[type=search]').fill('find-me')
   await page.locator('[data-rw-search-result]').filter({ hasText: 'find-me.txt' }).waitFor()
   await page.locator('[data-rw-search-result]').filter({ hasText: 'find-me.txt' }).click()
   const searchInput = fileInput(); await searchInput.waitFor(); assert.equal(await searchInput.inputValue(), 'local search needle\n')
