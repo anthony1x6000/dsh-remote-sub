@@ -60,7 +60,7 @@ function mountClient(opts = {}) {
   }
   const requireStub = (id) => {
     if (id === 'react') return React
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { relativeTime: () => ({ unit: 'now', n: 0 }), ...(opts.primitives || {}) }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { ...(opts.primitives || {}) }
     throw new Error('unexpected require: ' + id)
   }
   const run = new Function(
@@ -88,8 +88,6 @@ function mountClient(opts = {}) {
         }
       }
       if (name === 'sessions') return { list: { getSnapshot: () => ({ byId: {} }) } }
-      // Optional sidebar UI absent, as in a Web install without the sidebar plugin.
-      if (name === 'betterSidebar' || name === 'sidebarRightTabs' || name === 'directoryPicker') return undefined
       return undefined
     },
     effect(fn) { const d = fn(); return typeof d === 'function' ? d : () => {} },

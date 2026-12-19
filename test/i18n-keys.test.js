@@ -92,18 +92,8 @@ test('the duplicate detector actually detects a duplicate', () => {
 // than its own declaration lines. That still catches the real defect class (a
 // string written and then never wired up) without pretending to resolve dynamic
 // references.
-// PRE-EXISTING dead strings, not introduced by this work. Listed rather than
-// deleted so the guard still catches NEW ones, and so removing them stays an
-// explicit decision by the maintainer (`settings.updateManual/Auto/Off` look
-// like superseded duplicates of the live `settings.modeManual/Auto/Off`).
-const KNOWN_DEAD_KEYS = new Set([
-  'settings.sshAliasSaved',
-  'settings.updateManual',
-  'settings.updateAuto',
-  'settings.updateOff',
-  'settings.delFail',
-  'settings.addFail',
-])
+// All dead settings keys were removed; new unreferenced ones fail the guard.
+const KNOWN_DEAD_KEYS = new Set()
 
 test('no settings.* key is declared without being referenced anywhere else', () => {
   const lines = source.split('\n')

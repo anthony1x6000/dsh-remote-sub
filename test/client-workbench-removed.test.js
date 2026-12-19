@@ -15,6 +15,7 @@ test('client bundle carries no remote workbench components or registrations', ()
     'useRemoteTerminal', 'RemoteTurnChanges', 'installRemoteTurnChanges',
     'NativeExplorer', 'NativeFile', 'NativeRemoteLink', 'NativeChanges',
     'explorerAutoOpenPreference', 'updateExplorerAutoOpenPreference',
+    'MarkdownText', 'TAB_EXPANDED_META', 'remoteExpanded',
   ]) {
     assert.ok(!source.includes(symbol), `removed workbench surface returned: ${symbol}`)
   }
@@ -23,6 +24,26 @@ test('client bundle carries no remote workbench components or registrations', ()
     '/dsh-remote/download', '/dsh-remote/explorer-auto-open', '/dsh-remote/workspace-context',
   ]) {
     assert.ok(!source.includes(endpoint), `client must not call removed workbench endpoint: ${endpoint}`)
+  }
+})
+
+test('dead workbench locale entries and styles stay stripped', () => {
+  for (const prefix of ["'changes.", "'workspaceSearch.", "'local.", "'sync."]) {
+    assert.ok(!source.includes(prefix), `dead workbench locale prefix returned: ${prefix}`)
+  }
+  for (const key of [
+    "'workbench.savedWithDraft'", "'workbench.openTerminal'", "'explorer.emptyFolder'",
+    "'file.linkUnresolved'", "'file.discardConfirm'", "'file.mixedEol'", "'file.markdown.footnotes'",
+    "'project.folder'", "'picker.mirroring'", "'picker.selectDir'", "'picker.star'", "'picker.feedback'",
+    "'settings.updateManual'", "'settings.delFail'", "'settings.addFail'", "'common.refresh'",
+  ]) {
+    assert.ok(!source.includes(key), `dead workbench locale returned: ${key}`)
+  }
+  for (const css of [
+    'dsh-rw-search-', 'dsh-rw-git', 'dsh-rw-tree-', 'dsh-rw-code-',
+    'dsh-rw-file-status', 'dsh-rw-line-flash', 'dsh-rw-row-meta', 'dsh-rw-settings-check',
+  ]) {
+    assert.ok(!source.includes(css), `dead workbench style returned: ${css}`)
   }
 })
 

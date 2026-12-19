@@ -60,7 +60,7 @@ function loadDirPicker(opts = {}) {
   }
   const requireStub = (id) => {
     if (id === 'react') return React
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { relativeTime: () => ({ unit: 'now', n: 0 }) }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
     throw new Error('unexpected require: ' + id)
   }
   const run = new Function(
@@ -86,7 +86,6 @@ function loadDirPicker(opts = {}) {
         }
       }
       if (name === 'sessions') return { list: { getSnapshot: () => ({ byId: {} }) } }
-      if (name === 'betterSidebar' || name === 'sidebarRightTabs' || name === 'directoryPicker') return undefined
       return undefined
     },
     effect(fn) { const d = fn(); return typeof d === 'function' ? d : () => {} },

@@ -58,7 +58,7 @@ function loadDirPicker({ reactDom } = {}) {
   }
   const requireStub = (id) => {
     if (id === 'react') return React
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { relativeTime: () => ({ unit: 'now', n: 0 }) }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
     if (id === 'react-dom') {
       if (reactDom === undefined) throw new Error('unexpected require: react-dom')
       return reactDom

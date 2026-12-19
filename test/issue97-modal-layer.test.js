@@ -60,7 +60,6 @@ function loadPicker({ withLayer }) {
     if (id === 'react-dom') throw new Error('unexpected require: react-dom')
     if (id === '@deepseek-ai/dsh-client-ui-primitives') {
       return {
-        relativeTime: () => ({ unit: 'now', n: 0 }),
         ...(withLayer ? { useModalLayer: (ref, open, onClose) => { layerCalls.push({ ref, open, onClose }) } } : {}),
       }
     }
