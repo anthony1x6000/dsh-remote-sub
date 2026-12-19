@@ -14,7 +14,7 @@ test('check.mjs actually inspects defineTool, routes in main.js, and object sche
   const tools = /tool-name lint:\s*(\d+)\s+defineTool/.exec(out)
   assert.ok(tools && Number(tools[1]) > 0, `expected >0 defineTool checks, got:\n${out}`)
   const routes = /route-prefix lint:\s*(\d+)\s+route/.exec(out)
-  assert.ok(routes && Number(routes[1]) >= 30, `expected >=30 routes including main.js, got:\n${out}`)
+  assert.ok(routes && Number(routes[1]) >= 20, `expected >=20 routes including main.js, got:\n${out}`)
   assert.match(out, /object-schema lint:\s*[1-9]\d*\s+type:'object'/)
   assert.match(out, /check\.mjs OK/)
 })

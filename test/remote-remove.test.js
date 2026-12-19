@@ -1,10 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { removeRemoteTree } from '../lib/remote-fs.js'
-import { createFsRoutes } from '../lib/routes-fs.js'
 import { FakeFs, startFakeSsh } from './harness/fake-ssh.js'
 import { createHost } from './harness/plugin-host.js'
-import { mountClient } from './harness/render.js'
 
 const dir = '/project/tree'
 
@@ -28,29 +26,6 @@ function inMemorySftp(files, failures = {}) {
     unlink: operation('unlink', path => fs.remove(path)),
   }
   return { fs, sftp, calls }
-}
-
-function httpRemove(sftp) {
-  const binding = { pool: { sftp: async () => sftp } }
-  const audit = []
-  let mutations = 0
-  const route = createFsRoutes({
-    sendJson: (res, status, body) => Object.assign(res, { status, body }),
-    readBody: async req => JSON.stringify(req.body),
-    resolveRequestBinding: async () => binding,
-    audit: (...args) => audit.push(args),
-    onRemoteMutation: () => { mutations++ },
-  }).find(route => route.path === '/dsh-remote/fs')
-  return {
-    audit,
-    binding,
-    get mutations() { return mutations },
-    async remove(path) {
-      const res = {}
-      await route.handler({ method: 'POST', body: { op: 'remove', path } }, res)
-      return res
-    },
-  }
 }
 
 test('recursive remove completes at the exact entry limit, including nested directories and the root', async () => {
@@ -95,49 +70,6 @@ test('recursive remove counts SFTP failures once and still removes independent e
   assert.deepEqual(calls.filter(([op]) => op === 'rmdir'), [['rmdir', dir + '/retained']])
   assert.equal(fs.has(dir + '/healthy.txt'), false)
   assert.equal(fs.has(dir + '/retained'), true)
-})
-
-test('/fs reports and audits an incomplete remote removal, and signals partial mutations', async () => {
-  const { sftp, fs, calls } = inMemorySftp({
-    '/project/tree/locked.txt': 'locked', '/project/tree/healthy.txt': 'removable',
-  }, { '/project/tree/locked.txt': 'unlink' })
-  const f = httpRemove(sftp)
-  const { status, body } = await f.remove(dir)
-  assert.equal(status, 500)
-  assert.equal(body.ok, false)
-  assert.equal(body.code, 'REMOTE_REMOVE_INCOMPLETE')
-  assert.equal(body.removed, 1)
-  assert.equal(body.failed, 1)
-  assert.equal(body.limited, false)
-  assert.match(body.error, /incomplete removal.*locked.txt.*permission denied/)
-  assert.deepEqual(f.audit, [['remove', body.error, 1, f.binding]])
-  assert.equal(f.mutations, 1)
-  assert.deepEqual(calls[0], ['lstat', dir])
-  assert.equal(fs.has(dir + '/locked.txt'), true)
-  assert.equal(fs.has(dir + '/healthy.txt'), false)
-})
-
-test('/fs stops a remote removal at the production entry cap', async () => {
-  const files = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [dir + '/file-' + i, 'contents']))
-  const { sftp, fs, calls } = inMemorySftp(files)
-  const f = httpRemove(sftp)
-  const { status, body } = await f.remove(dir)
-  assert.equal(status, 409)
-  assert.equal(body.ok, false)
-  assert.equal(body.code, 'REMOTE_REMOVE_INCOMPLETE')
-  assert.equal(body.removed, 1999)
-  assert.equal(body.failed, 0)
-  assert.equal(body.limited, true)
-  assert.match(body.error, /2000-entry limit/)
-  assert.deepEqual(f.audit, [['remove', body.error, 1, f.binding]])
-  assert.equal(f.mutations, 1)
-  assert.equal(calls.filter(([op]) => op === 'unlink' || op === 'rmdir').length, 1999)
-  assert.deepEqual(fs.list(dir).map(entry => entry.filename), ['file-1999'])
-
-  const retry = await f.remove(dir)
-  assert.deepEqual(retry, { status: 200, body: { ok: true } })
-  assert.deepEqual(f.audit[1], ['remove', 'remove ' + dir, 0, f.binding])
-  assert.equal(fs.has(dir), false)
 })
 
 test('rw_remove reports and audits failed removal and successful retry separately', async t => {

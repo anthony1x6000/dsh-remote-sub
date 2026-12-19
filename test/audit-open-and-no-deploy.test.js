@@ -81,7 +81,7 @@ test('GET /audit still lists the log lines and the file path the panel shows', a
   await withHost(async ({ host }) => {
     // Drive an audited operation: it fails at the network layer (nothing listens),
     // but the attempt is what the audit log records.
-    await host.call('/dsh-remote/write', { body: { path: '/tmp/x', content: 'y' } })
+    await host.call('/dsh-remote/fs', { body: { op: 'mkdir', path: '/tmp/x' } })
     const r = await host.call('/dsh-remote/audit?limit=10', { method: 'GET' })
     assert.equal(r.status, 200)
     assert.ok(r.json.file, 'the panel needs the path to show it next to 打开日志文件')

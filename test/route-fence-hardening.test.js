@@ -7,10 +7,10 @@ function invoke(headers, socket) {
   let status = 200
   const wrapped = guardRoute({
     kind: 'exact',
-    path: '/dsh-remote/read',
+    path: '/dsh-remote/ls',
     handler(_req, res) { called = true; res.end('ok') },
   }, () => undefined)
-  const req = { method: 'GET', url: '/dsh-remote/read', headers, socket }
+  const req = { method: 'GET', url: '/dsh-remote/ls', headers, socket }
   const res = {
     writeHead(code) { status = code },
     end() {},

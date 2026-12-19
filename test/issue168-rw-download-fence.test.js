@@ -3,9 +3,8 @@
 // `localPath` resolved anywhere on this machine, no remote-sandbox check,
 // no symlink guard, no audit line. A read-only session (whose local write
 // tools are all disabled) could still rewrite any local file through the
-// remote. The fix aligns the tool surface with the HTTP download route
-// (routes-fs.js op=download): sandbox fence, grammar-aware mirror-only
-// destination, symlink guard, audit.
+// remote. The fix gives the tool a sandbox fence, grammar-aware mirror-only
+// destination, symlink guard, and audit.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -79,7 +78,7 @@ test('mirrorConstrainLocalTarget keeps an explicit localPath inside the mirror',
   }
 })
 
-test('mirrorConstrainLocalTarget refuses Windows-unusable names like the HTTP route', () => {
+test('mirrorConstrainLocalTarget refuses Windows-unusable names', () => {
   for (const target of ['C:\\mirror\\NUL.txt', 'C:\\mirror\\a?b', 'C:\\mirror\\file.']) {
     assert.throws(() => mirrorConstrainLocalTarget('C:\\mirror', target, path.win32), (e) => e.httpStatus === 403, target)
   }
@@ -135,7 +134,7 @@ test('explicit localPath outside the mirror is refused even at full access', asy
 
 // ── source invariants: the fence/mapping/guard/audit stay wired ─────────────
 
-test('rw_download wires fence, mirror mapping, symlink guard and audit like the HTTP route', () => {
+test('rw_download wires fence, mirror mapping, symlink guard and audit', () => {
   const src = readFileSync(path.join(root, 'lib', 'main.js'), 'utf8')
   const block = src.slice(src.indexOf("name: 'rw_download'"), src.indexOf("name: 'rw_upload'"))
   assert.ok(block.includes("requireRemoteSandbox(exec, 'write', { tool: 'rw_download'"), 'sandbox fence')

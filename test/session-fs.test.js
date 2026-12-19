@@ -1,5 +1,5 @@
 // Sidebar HTTP routes must bind to the session's machine (Desktop multi-machine
-// release blocker). rw_* already do this; /ls /read /write /fs used to use the
+// release blocker). rw_* already do this; /ls and /fs used to use the
 // active-machine pool instead.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -114,14 +114,12 @@ test('GET /ls?sessionId hits THIS session host, not the active machine', async (
   }
 })
 
-test('POST /read|/write|/fs with a LOCAL sessionId refuse instead of using the active machine', async () => {
+test('POST /fs with a LOCAL sessionId refuses instead of using the active machine', async () => {
   const { home } = makeHome()
   const sessions = { get: () => ({ header: { cwd: '/root/some/local/repo' } }) }
   try {
     const { routes } = await loadPlugin(home, sessions)
     const cases = [
-      ['/dsh-remote/read', { method: 'POST', body: { path: '/etc/hostname', sessionId: 'local-1' } }],
-      ['/dsh-remote/write', { method: 'POST', body: { path: '/tmp/x', content: 'x', sessionId: 'local-1' } }],
       ['/dsh-remote/fs', { method: 'POST', body: { op: 'mkdir', path: '/tmp/n', sessionId: 'local-1' } }],
     ]
     for (const [routePath, opts] of cases) {
