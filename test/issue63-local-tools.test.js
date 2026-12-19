@@ -1,11 +1,12 @@
 // Issue #63: a LOCAL session must not carry the full rw_* schema surface.
 //
-// All 21 rw_* tools register globally (at registration time there is no
-// session to consult), yet 16 of them can never succeed in a local session —
+// All 22 rw_* tools register globally (at registration time there is no
+// session to consult), yet 17 of them can never succeed in a local session —
 // bindingFor() refuses them with "this session is LOCAL". Scoped
 // `tools.restrict()` is the live filter: a session whose cwd maps to a mirror
 // keeps everything; anything else gets the configuration loop (rw_machines /
-// rw_connect / rw_pick_workspace), or none / all per config.localTools.
+// rw_connect / rw_pick_workspace) plus rw_tailcat for renewing the tunnel, or
+// none / all per config.localTools.
 //
 // DSH 0.3's `system-prompt/assemble` presentation carries only
 // { sections, contexts, variables }; tool schemas are ordered separately, so
@@ -141,7 +142,7 @@ test("a LOCAL session's scoped restriction denies the non-bootstrap rw_* tools",
 
   const deny = restrictions[0] && restrictions[0].deny
   assert.ok(Array.isArray(deny), 'a local session gets a deny restriction')
-  for (const name of ['rw_machines', 'rw_connect', 'rw_pick_workspace']) {
+  for (const name of ['rw_machines', 'rw_connect', 'rw_pick_workspace', 'rw_tailcat']) {
     assert.equal(deny.includes(name), false, `${name} stays visible in a local session`)
   }
   for (const name of ['rw_exec', 'rw_read_file', 'rw_info', 'rw_environment']) {
@@ -244,13 +245,13 @@ test('LOCAL_BOOTSTRAP_TOOLS only names tools the plugin really registers', async
   const { ctx, tools } = makeCtx()
   await mod.apply(ctx, { ...CONFIG })
 
-  assert.deepEqual(mod.LOCAL_BOOTSTRAP_TOOLS, ['rw_machines', 'rw_connect', 'rw_pick_workspace'])
+  assert.deepEqual(mod.LOCAL_BOOTSTRAP_TOOLS, ['rw_machines', 'rw_connect', 'rw_pick_workspace', 'rw_tailcat'])
   for (const name of mod.LOCAL_BOOTSTRAP_TOOLS) {
     assert.ok(tools.has(name), `bootstrap tool ${name} is not among the ${tools.size} registered tools`)
   }
   // The bootstrap set must be usable in a local session: rw_pick_workspace is
   // the one tool deliberately allowed to fall back to the active machine.
-  assert.equal(tools.size, 21, 'the plugin still registers all 21 rw_* tools globally')
+  assert.equal(tools.size, 22, 'the plugin still registers all 22 rw_* tools globally')
 })
 
 test('normalizeLocalTools maps anything unrecognized to bootstrap', async () => {

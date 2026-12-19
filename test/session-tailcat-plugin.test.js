@@ -177,7 +177,7 @@ test('two sessions share one tunnel and only the last holder stops it', { skip: 
   assert.equal(stops().length, 1)
 })
 
-test('agent idle releases the tunnel unless the agent still owns a live background job', { skip: POSIX_ONLY }, async (t) => {
+test('agent idle keeps the tunnel across turns (24h persistence, no stop)', { skip: POSIX_ONLY }, async (t) => {
   const jobs = { list: () => [], events: { subscribe: () => () => {} } }
   const { host, mirror, stops } = await withTunnelHost(t, { jobs })
   const exec = sessionExec(mirror, 'sess-idle')
@@ -187,15 +187,15 @@ test('agent idle releases the tunnel unless the agent still owns a live backgrou
   assert.equal(stops().length, 0, 'a live background job keeps the tunnel alive')
   jobs.list = () => [{ id: 'job-1', owner: 'sess-idle', status: 'completed' }]
   await emit(host, 'agent/status', { agent: exec.agent, status: 'idle' })
-  assert.equal(stops().length, 1, 'idle with no live jobs releases the tunnel')
+  assert.equal(stops().length, 0, 'idle must NOT stop the tunnel; it persists across turns for its lifetime')
 })
 
-test('agent disposal releases every tunnel held by the agent', { skip: POSIX_ONLY }, async (t) => {
+test('agent disposal detaches the holder without stopping the persistent tunnel', { skip: POSIX_ONLY }, async (t) => {
   const { host, mirror, stops } = await withTunnelHost(t)
   const exec = sessionExec(mirror, 'sess-gone')
   await invokeTool(host, 'rw_exec', { command: 'echo hi' }, exec)
   await emit(host, 'agent/disposed', { agent: exec.agent })
-  assert.equal(stops().length, 1)
+  assert.equal(stops().length, 0, 'disposal forgets the holder; the 24h tunnel stays up')
 })
 
 test('plugin shutdown stops every active tunnel', { skip: POSIX_ONLY }, async (t) => {

@@ -12,7 +12,7 @@
 
 ![选择远程目录并创建远程工作区](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png)
 
-在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中，把 SSH 主机变成远程工作区：按机器管理连接与凭据，选择远程目录后，Agent 通过 21 个 `rw_*` 工具经 SSH/SFTP 读写文件、搜索、同步镜像和执行命令。每个工作区独立绑定主机，可同时在不同机器上工作；插件本身只提供连接、工作区、Agent 工具与宿主集成，不再内置文件编辑、搜索、Git 或终端工作台。
+在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中，把 SSH 主机变成远程工作区：按机器管理连接与凭据，选择远程目录后，Agent 通过 22 个 `rw_*` 工具经 SSH/SFTP 读写文件、搜索、同步镜像和执行命令。每个工作区独立绑定主机，可同时在不同机器上工作；插件本身只提供连接、工作区、Agent 工具与宿主集成，不再内置文件编辑、搜索、Git 或终端工作台。
 
 ## 安装
 
@@ -70,7 +70,7 @@ Agent 的 `rw_search` 通过 SSH 递归搜索远端文件名、目录名或内�
 
 机器可以不直接连 SSH 端口，而是通过 [tailcat](https://github.com/tailscale/tailcat) 拨号：它借助 Tailscale 的 WireGuard 数据面承载 SSH，不需要 Tailscale 控制面。在远端运行 `tailcat serve <ssh-port>`，然后在 设置 → 远程工作区 的机器里填入它的 `tc...` 地址（可选再填 tailcat 密钥或可执行文件路径）。该机器会自动切到系统 OpenSSH 后端，并用 `tailcat` 作为 `ProxyCommand`；凭据、主机密钥和 SFTP 都保持不变。tailcat 是需要自行安装的外部 CLI（请固定版本——它的接口不稳定），地址本身是凭据：请保密，并优先使用已保存的服务器密钥配合 `--allow`。
 
-也可以开启**会话级 tailcat 隧道**（`tailcatSession`，按机器或全局配置）：不用预先在远端运行服务或保存地址。本会话第一次远程工具调用会先走正常 SSH 通道，在该机器的用户 systemd 管理器里启动一个受 `RuntimeMaxSec` 限制的 tailcat 服务（本机 `tailcat` 生成/读取客户端公钥并作为唯一允许的 `nodekey`），读回它生成的地址，然后会话连接改用隔离参数的 OpenSSH `ProxyCommand` 拨号。最后一个使用者离开、agent 空闲且名下没有运行中后台任务、agent 销毁或插件关闭时停止远端 unit。生成的地址只保存在进程内存，不写入机器记录、状态、机器列表、审计日志、工具结果或错误；配置了静态 `tailcatAddress` 时静态地址优先，不会启动会话隧道。远端 tailcat 默认 `$HOME/.local/bin/tailcat`，可用 `tailcatSessionRemoteBinary` 指定。
+也可以开启**会话级 tailcat 隧道**（`tailcatSession`，按机器或全局配置）：不用预先在远端运行服务或保存地址。本会话第一次远程工具调用会先走正常 SSH 通道，在该机器的用户 systemd 管理器里启动一个受 `RuntimeMaxSec` 限制的 tailcat 服务（本机 `tailcat` 生成/读取客户端公钥并作为唯一允许的 `nodekey`），读回它生成的地址，然后会话连接改用隔离参数的 OpenSSH `ProxyCommand` 拨号。隧道默认持续 24 小时，跨轮次与 agent 空闲保持，可用 `rw_tailcat(action="status"|"renew", seconds=...)` 查看或续期（最长 10 年）；到期前约 1 小时提醒持有者询问是否续期，仅当最后一个使用者显式 `rw_disconnect` 或插件关闭时停止远端 unit。生成的地址只保存在进程内存，不写入机器记录、状态、机器列表、审计日志、工具结果或错误；配置了静态 `tailcatAddress` 时静态地址优先，不会启动会话隧道。远端 tailcat 默认 `$HOME/.local/bin/tailcat`，可用 `tailcatSessionRemoteBinary` 指定。
 
 ### 会话标记与宿主原生文件预览
 

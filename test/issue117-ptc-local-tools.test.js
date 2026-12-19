@@ -17,12 +17,12 @@ import * as NativeToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-native
 import * as PtcToolRegistryPlugin from '@deepseek-ai/dsh-tool-registry-ptc'
 import { createScope } from '@deepseek-ai/dsh-scope'
 
-const BOOTSTRAP = ['rw_connect', 'rw_machines', 'rw_pick_workspace']
+const BOOTSTRAP = ['rw_connect', 'rw_machines', 'rw_pick_workspace', 'rw_tailcat']
 const ALL_RW = [
   'rw_append', 'rw_connect', 'rw_disconnect', 'rw_download', 'rw_edit',
   'rw_environment', 'rw_exec', 'rw_info', 'rw_list_dir', 'rw_machines',
   'rw_mkdir', 'rw_move', 'rw_pick_workspace', 'rw_push', 'rw_read_file',
-  'rw_remove', 'rw_search', 'rw_stat', 'rw_sync', 'rw_upload', 'rw_write_file',
+  'rw_remove', 'rw_search', 'rw_stat', 'rw_sync', 'rw_tailcat', 'rw_upload', 'rw_write_file',
 ]
 
 const CONFIG = {
