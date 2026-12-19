@@ -70,7 +70,7 @@ The primary target is DSH Web 0.2.x; DSH 0.2.2 requires Node.js ≥24.9. Older h
 - **Async long tasks** — `rw_sync`/`rw_push` with `async: true` return a `taskId` with progress/result/cancel.
 - **Data lives under the harness home** — machines and mirrors follow `$DSH_HOME`; pre-0.6 data migrates automatically on first run.
 - **SSH transport and credentials** — the `native` backend uses built-in ssh2; the `openssh` backend drives the local `ssh` for GSSAPI/Kerberos, `ProxyCommand` and similar system configuration. Jump hosts chain across multiple hops, `hostKeyMode` controls host-key checks, and passwords stay in the local encrypted store with `credentialFallback` refusing plaintext downgrade on failure.
-- **tailcat transport** — setting `tailcatAddress` dials through the `tailcat` CLI as a `ProxyCommand`, leaving SSH/SFTP and authentication unchanged.
+- **tailcat transport** — setting `tailcatAddress` dials through the `tailcat` CLI as a `ProxyCommand`, leaving SSH/SFTP and authentication unchanged. With `tailcatSession` on, a session's first remote call starts a `RuntimeMaxSec`-bounded tailcat server over the normal SSH path, reads its generated address and dials it with isolated arguments; the last holder leaving, an idle agent with no live background jobs, agent disposal or plugin shutdown stops it. The address stays in memory only, and a static `tailcatAddress` takes precedence.
 - **No `dsh-workspace` core changes** — everything ships as a normal plugin.
 
 ## 1.0.1 upgrade fixes
@@ -217,6 +217,9 @@ Deploying to a product profile is a separate, explicit action (`./sync.sh`) for 
 | `tailcatPort` | int | `22` | remote port served by the tailcat server |
 | `tailcatBinary` | string | `''` | the `tailcat` executable (empty = the `tailcat` on PATH) |
 | `tailcatKey` | string | `''` | tailcat client key name or private-key path passed as `--key` (empty = tailcat's client-default key) |
+| `tailcatSession` | bool | `false` | session-scoped tailcat tunnel: the first remote call starts a `RuntimeMaxSec`-bounded tailcat server over the normal SSH path and dials it; stopped when the last holder leaves, the agent is idle with no live background jobs, the agent is disposed, or the plugin shuts down. The generated address stays in memory only; a static `tailcatAddress` wins |
+| `tailcatSessionRemoteBinary` | string | `''` | remote `tailcat` path for the session tunnel (empty = `$HOME/.local/bin/tailcat`) |
+| `tailcatSessionMaxRuntimeSec` | int | `3600` | hard lifetime of the remote session unit (`RuntimeMaxSec`, 1-86400 seconds) |
 | `proxy` | object | — | jump host: `{ host, port?, username?, password?, privateKeyPath? }`; it means "reach the target host:port from the bastion", which is also what reaches a docker container's sshd on the bastion (see the issue #56 entry in the FAQ) |
 | `autoPush` | bool | `false` | auto-push edited mirror files back to the remote (watcher, debounced) |
 | `auditLog` | bool | `true` | append executed commands to `$DSH_HOME/remote-workspaces/audit.log` |

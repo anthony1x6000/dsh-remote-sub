@@ -68,7 +68,7 @@ DSH 的 Web 界面刻意只监听 `127.0.0.1`（CLI 为安全拒绝 `--host 0.0.
 - **数据跟随 Harness 根目录** —— 机器清单与镜像在 `$DSH_HOME/remote-workspaces`；0.6 之前的数据首次启动自动迁移。
 - **`~/.ssh/config` 是连接四字段的唯一来源**（`0.8.50+`，issue #50）—— 保存机器时把 主机/用户/端口/私钥 写入 `~/.ssh/config` 的受管块（`# dsh-remote: managed` 标记，只动自己的块；你手写的同名 Host 块绝不覆盖，会提示冲突）。之后**改这个文件立即生效**：任何 Host 块点名的主机（含字面 IP），连接都按文件解析（裸 `Host *` 是通用默认，不算点名）；机器记录里的副本只做兜底，插件自己的状态（最近工作区/延迟等）仍存注册表。
 - **SSH 传输与凭据** —— `native` 后端使用内置 ssh2，`openssh` 后端驱动本机 `ssh` 以支持 GSSAPI/Kerberos、`ProxyCommand` 等；跳板机可多级串联，`hostKeyMode` 校验主机密钥，密码默认存于本机加密凭据存储，写入失败按 `credentialFallback` 拒绝降级明文。
-- **tailcat 传输** —— 设置 `tailcatAddress` 后通过 `tailcat` CLI 作为 `ProxyCommand` 拨号，SSH/SFTP 与认证不变。
+- **tailcat 传输** —— 设置 `tailcatAddress` 后通过 `tailcat` CLI 作为 `ProxyCommand` 拨号，SSH/SFTP 与认证不变。开启 `tailcatSession` 后，本会话第一次远程调用会在正常 SSH 通道上启动受 `RuntimeMaxSec` 限制的远端 tailcat 服务，读取生成的地址并以隔离参数拨号；最后一个使用者离开、agent 空闲且无后台任务、agent 销毁或插件关闭时停止。地址只在内存中，静态 `tailcatAddress` 优先。
 - **不改动 `dsh-workspace` 官方代码** —— 全部作为普通插件实现。
 
 ## 1.0.1 升级修复
@@ -218,6 +218,9 @@ scripts/dev-run.sh --status    # 是否在运行
 | `tailcatPort` | int | `22` | tailcat 服务器暴露的远端端口 |
 | `tailcatBinary` | string | `''` | `tailcat` 可执行文件（留空=用 PATH 里的 `tailcat`） |
 | `tailcatKey` | string | `''` | 通过 `--key` 传给 tailcat 的客户端密钥名或私钥路径（留空=tailcat 默认 client-default 密钥） |
+| `tailcatSession` | bool | `false` | 会话级 tailcat 隧道：第一次远程调用通过正常 SSH 启动受 `RuntimeMaxSec` 限制的远端 tailcat 服务并拨号，最后一个使用者离开/agent 空闲(无后台任务)/销毁/插件关闭时停止。生成地址只保存在内存，静态 `tailcatAddress` 优先 |
+| `tailcatSessionRemoteBinary` | string | `''` | 会话隧道远端使用的 `tailcat` 路径（留空=`$HOME/.local/bin/tailcat`） |
+| `tailcatSessionMaxRuntimeSec` | int | `3600` | 远端会话 unit 的硬性最长运行时间（`RuntimeMaxSec`，1-86400 秒） |
 | `proxy` | object | — | 跳板机：`{ host, port?, username?, password?, privateKeyPath? }`；语义是「在跳板机上连目标 host:port」，所以也能用来连跳板机上 docker 容器的 sshd（见「常见问题」里的 issue #56） |
 | `autoPush` | bool | `false` | 镜像内文件被编辑后自动推回远端（watcher，带防抖） |
 | `auditLog` | bool | `true` | 把执行的命令追加到 `$DSH_HOME/remote-workspaces/audit.log` |
