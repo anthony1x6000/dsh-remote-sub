@@ -6,7 +6,7 @@ import { createHost } from './harness/plugin-host.js'
 import { startFakeSsh } from './harness/fake-ssh.js'
 
 for (const platform of ['posix', 'windows']) {
-  test(`real SSH file reads and directory listings retain literal percent names on ${platform} paths`, async t => {
+  test(`real SSH directory listings retain literal percent names on ${platform} paths`, async t => {
     const base = platform === 'windows' ? '/C:/project' : '/project'
     const display = platform === 'windows' ? 'C:\\project' : base
     const separator = platform === 'windows' ? '\\' : '/'
@@ -27,23 +27,11 @@ for (const platform of ['posix', 'windows']) {
     t.after(async () => { await host.dispose(); await srv.close() })
     for (const name of names) {
       // Match the production client's encodeURIComponent query construction.
-      const file = display + separator + 'files' + separator + name
-      const read = await host.call('/dsh-remote/read?path=' + encodeURIComponent(file), { method: 'GET' })
-      assert.equal(read.status, 200, `${file}: ${read.raw}`)
-      assert.equal(read.json.content, 'file contents: ' + name)
       const directory = display + separator + 'dirs' + separator + name
       const listed = await host.call('/dsh-remote/ls?path=' + encodeURIComponent(directory), { method: 'GET' })
       assert.equal(listed.status, 200, `${directory}: ${listed.raw}`)
       assert.equal(listed.json.path, directory)
       assert.deepEqual(listed.json.items.map(item => item.name), ['inside.txt'])
-      // JSON body paths are already decoded and remain unchanged as well.
-      const posted = await host.call('/dsh-remote/read', { body: { path: file } })
-      assert.equal(posted.json.content, 'file contents: ' + name)
-    }
-    if (platform === 'windows') {
-      const forwardSlashes = 'C:/project/files/%2F'
-      const result = await host.call('/dsh-remote/read?path=' + encodeURIComponent(forwardSlashes), { method: 'GET' })
-      assert.equal(result.status, 200); assert.equal(result.json.content, 'file contents: %2F')
     }
   })
 }

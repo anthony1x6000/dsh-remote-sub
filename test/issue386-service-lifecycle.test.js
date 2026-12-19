@@ -75,7 +75,7 @@ test('#390: a real plugin apply survives a duplicate /remote command', async () 
     },
   })
   try {
-    assert.ok(host.routes.size >= 34, 'route registration must still complete')
+    assert.ok(host.routes.size >= 28, 'route registration must still complete')
     assert.ok(host.tools.size >= 21, 'tool registration must still complete')
     assert.equal(entries.get('remote'), external)
     assert.ok(entries.has('remote-forget-key'))

@@ -82,14 +82,14 @@ test('a LOCAL session is refused instead of silently acting on the active machin
     const localDir = path.join(host.root, 'just-a-local-dir')
     mkdirSync(localDir, { recursive: true })
     host.provided.set('sessions', { get: id => id === 'sess-local' ? { header: { cwd: localDir } } : undefined })
-    for (const routePath of ['/dsh-remote/read', '/dsh-remote/write', '/dsh-remote/fs']) {
+    for (const routePath of ['/dsh-remote/fs']) {
       const r = await host.call(routePath, {
-        body: { path: '/srv/a/only-a.txt', content: 'x', op: 'mkdir', sessionId: 'sess-local', local: localDir },
+        body: { path: '/srv/a/no-local-dir', op: 'mkdir', sessionId: 'sess-local', local: localDir },
       })
       assert.equal(r.status, 403, `${routePath} must refuse a LOCAL session, got ${r.status} ${r.raw}`)
       assert.match(String(r.json.error), /LOCAL/i, `${routePath} must say why`)
       // …and nothing may have reached A.
-      assert.equal(srvA.fs.has('/srv/a/only-a.txt'), true)
+      assert.equal(srvA.fs.has('/srv/a/no-local-dir'), false)
     }
   })
 })

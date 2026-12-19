@@ -514,11 +514,7 @@ function lsRouteFor(poolConfig) {
     sendJson,
     readBody,
     resolveRequestBinding: async () => ({ ws: '/proj', host: poolConfig.host, username: poolConfig.username, port: poolConfig.port, bound: false, pool }),
-    decodeBuf: (buf) => buf.toString('utf8'),
-    encodeText: (s) => Buffer.from(String(s), 'utf8'),
     audit: () => {},
-    config: { encoding: 'utf-8', maxFileBytes: 0 },
-    mirrorDirFor: () => '/tmp/mirror',
   })
   return Object.fromEntries(list.map((r) => [r.path, r]))
 }

@@ -191,52 +191,45 @@ async function main() {
     check('ls workspace (real SFTP readdir)', status === 200 && Array.isArray(json && json.items) && json.items.length > 0, json && json.error)
     check('ls items carry size/mtime/type', json && json.items.every((it) => 'size' in it && 'mtime' in it && it.type))
   }
-  // 6. read a real file
+  // 6. read a real file through rw_read_file
   {
-    const { json } = await dispatch(routes, 'POST', '/dsh-remote/read', { path: '/etc/hostname', maxBytes: 4096 })
-    check('read /etc/hostname (live SFTP read)', json && json.ok === true && json.binary === false && typeof json.content === 'string' && json.content.trim().length > 0, json && json.error)
+    const r = await toolExec(tool, 'rw_read_file', { path: '/etc/hostname' })
+    check('rw_read_file /etc/hostname (live SFTP read)', typeof r.text === 'string' && r.text.trim().length > 0, (r.text || '').slice(0, 80))
   }
-  // 7. write + optimistic lock (scratch file on the remote)
+  // 7. write, edit and stale-text refusal through rw_* tools (scratch file on the remote)
   {
     const p1 = SCRATCH + '.txt'
-    let r = await dispatch(routes, 'POST', '/dsh-remote/write', { path: p1, content: 'hello v1' })
-    check('write new file', r.status === 200 && r.json && r.json.ok === true, r.json && r.json.error)
-    r = await dispatch(routes, 'POST', '/dsh-remote/read', { path: p1 })
-    check('write round-trips', r.json && r.json.content === 'hello v1')
-    r = await dispatch(routes, 'POST', '/dsh-remote/write', { path: p1, content: 'stale', expectedMtime: 1 })
-    check('write with WRONG expectedMtime → 409', r.status === 409, 'status=' + r.status)
-    const stm = await toolExec(tool, 'rw_stat', { path: p1 })
-    const mtimeMatch = stm.text.match(/mtime: ([\d-]+T[\d:]+)/)
-    const epoch = mtimeMatch ? Math.floor(new Date(mtimeMatch[1] + 'Z').getTime() / 1000) : null
-    check('rw_stat parses mtime', epoch != null && epoch > 0, stm.text.slice(0, 80))
-    r = await dispatch(routes, 'POST', '/dsh-remote/write', { path: p1, content: 'hello v2', expectedMtime: epoch })
-    check('write with CORRECT expectedMtime → 200', r.status === 200 && r.json && r.json.ok === true, r.json && r.json.error)
-    r = await dispatch(routes, 'POST', '/dsh-remote/read', { path: p1 })
-    check('optimistic-lock write round-trips', r.json && r.json.content === 'hello v2')
-    r = await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'remove', path: p1 })
-    check('fs remove cleans the scratch file', r.status === 200 && r.json && r.json.ok === true, r.json && r.json.error)
+    const w = await toolExec(tool, 'rw_write_file', { path: p1, content: 'hello v1' })
+    check('rw_write_file creates a new file', w && w.ok === true, w && w.text)
+    const rd = await toolExec(tool, 'rw_read_file', { path: p1 })
+    check('rw_write_file round-trips', rd.text.includes('hello v1'), rd.text.slice(0, 80))
+    const e = await toolExec(tool, 'rw_edit', { path: p1, old: 'v1', new: 'v2' })
+    check('rw_edit replaces v1 with v2', e && e.ok === true, e && e.text)
+    const edited = await toolExec(tool, 'rw_read_file', { path: p1 })
+    check('rw_edit round-trips', edited.text.includes('hello v2'), edited.text.slice(0, 80))
+    const stale = await toolExec(tool, 'rw_edit', { path: p1, old: 'v1', new: 'stale' }).catch((err) => err)
+    check('rw_edit refuses text that is no longer present', stale instanceof Error && /not found/.test(stale.message), stale.message)
+    const rm = await toolExec(tool, 'rw_remove', { path: p1 })
+    check('rw_remove cleans the scratch file', rm && rm.ok === true, rm && rm.text)
   }
-  // 8. big-file preview (fastGet head path)
+  // 8. big-file write + stat through rw_* tools
   {
     const pBig = SCRATCH + '-big.txt'
-    await dispatch(routes, 'POST', '/dsh-remote/write', { path: pBig, content: 'A'.repeat(300 * 1024) })
-    const { json } = await dispatch(routes, 'POST', '/dsh-remote/read', { path: pBig, maxBytes: 2048 })
-    check('big-file preview: truncated head, not fully buffered', json && json.ok === true && json.truncated === true && json.content.length <= 2200, json && json.error)
-    check('big-file preview reports real size', json && json.size === 300 * 1024)
-    await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'remove', path: pBig })
+    const w = await toolExec(tool, 'rw_write_file', { path: pBig, content: 'A'.repeat(300 * 1024) })
+    check('rw_write_file writes the big file', w && w.ok === true && w.bytes === 300 * 1024, w && w.text)
+    const st = await toolExec(tool, 'rw_stat', { path: pBig })
+    check('rw_stat reports the real size', /size: 307200 bytes/.test(st.text), st.text.slice(0, 120))
+    await toolExec(tool, 'rw_remove', { path: pBig })
   }
-  // 9. fs ops: mkdir → rename → remove
+  // 9. picker fs mkdir, then recursive cleanup through rw_remove
   {
     const d1 = SCRATCH + '-dir'
-    const d2 = SCRATCH + '-dir-renamed'
-    await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'mkdir', path: d1 })
+    const mk = await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'mkdir', path: d1 })
+    check('fs mkdir creates a directory', mk.status === 200 && mk.json && mk.json.ok === true, mk.json && mk.json.error)
     const ls = await dispatch(routes, 'GET', '/dsh-remote/ls?path=' + encodeURIComponent('/tmp'))
     check('fs mkdir visible in ls', ls.json && ls.json.items.some((it) => it.name === path.basename(d1)))
-    await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'rename', path: d1, dest: d2 })
-    const ls2 = await dispatch(routes, 'GET', '/dsh-remote/ls?path=' + encodeURIComponent('/tmp'))
-    check('fs rename visible in ls', ls2.json && ls2.json.items.some((it) => it.name === path.basename(d2)))
-    const rm = await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'remove', path: d2 })
-    check('fs remove dir', rm.status === 200 && rm.json && rm.json.ok === true, rm.json && rm.json.error)
+    const rm = await toolExec(tool, 'rw_remove', { path: d1, recursive: true })
+    check('rw_remove cleans the scratch directory', rm && rm.ok === true, rm && rm.text)
   }
   // 10. rw_edit (create → edit → verify) with real SFTP
   {
@@ -248,7 +241,7 @@ async function main() {
     check('rw_edit result visible', rd.text.includes('BETA') && !rd.text.includes('\tbeta'), rd.text.slice(0, 80))
     const bad = await toolExec(tool, 'rw_edit', { path: p, old: 'zzz', new: 'x' }).catch((err) => err)
     check('rw_edit missing-text errors', bad instanceof Error && /not found/.test(bad.message), bad.message)
-    await dispatch(routes, 'POST', '/dsh-remote/fs', { op: 'remove', path: p })
+    await toolExec(tool, 'rw_remove', { path: p })
   }
   // 11. rw_search (SFTP walk) on /etc
   {

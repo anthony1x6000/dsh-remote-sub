@@ -39,48 +39,60 @@ test('local files use the recorded session root; unmarked remote routes and rw_*
   assert.equal(forwarded, true, 'native local Agent tools remain on the host path')
 })
 
-test('shared local editor saves CRLF, rejects stale revisions and sees files created by native tools', async t => {
-  const { a, get, post } = await fixture(t)
-  const file = path.join(a, 'main.js'), before = await get('read', { path: file })
-  assert.equal(before.status, 200); assert.equal(before.json.content, 'first\nsecond\n'); assert.equal(before.json.eol, 'crlf')
-  const saved = await post('write', { path: file, content: 'updated\r\n', expectedRevision: before.json.revision })
-  assert.equal(saved.status, 200); assert.equal(await fs.readFile(file, 'utf8'), 'updated\r\n')
-  await fs.writeFile(file, 'agent change\n')
-  const conflict = await post('write', { path: file, content: 'stale', expectedRevision: saved.json.revision })
-  assert.equal(conflict.status, 409); assert.match(conflict.json.error, /本地文件已变化/); assert.equal(await fs.readFile(file, 'utf8'), 'agent change\n')
-  await fs.writeFile(path.join(a, 'generated.html'), '<h1>native generated</h1>')
-  assert.equal((await get('read', { path: path.join(a, 'generated.html') })).json.content, '<h1>native generated</h1>')
-  const missing = await get('read', { path: path.join(a, 'missing.txt') })
-  assert.equal(missing.status, 404); assert.equal(missing.json.source, 'local'); assert.equal(missing.json.code, 'LOCAL_FILE_NOT_FOUND'); assert.equal(missing.json.localCopy, undefined)
-})
-
-test('cross-project paths, untrusted root hints, workspace deletion and symlink escapes fail closed', async t => {
-  const { a, b, root, host, get, post } = await fixture(t)
-  assert.equal((await get('read', { path: path.join(b, 'private.txt') })).status, 403)
-  assert.equal((await get('read', { path: path.join(a, '..', 'b', 'private.txt') })).status, 403)
-  assert.equal((await get('read', { path: path.join(a, 'main.js'), local: b })).status, 403)
-  assert.equal((await host.call('/dsh-remote/read?' + new URLSearchParams({ workspace: 'local', local: a, path: path.join(a, 'main.js') }), { method: 'GET' })).status, 403)
-  assert.equal((await post('fs', { op: 'remove', path: a })).status, 403)
-  assert.equal((await fs.stat(path.join(a, 'main.js'))).isFile(), true)
-  await fs.symlink(b, path.join(a, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')
-  assert.equal((await get('read', { path: path.join(a, 'escape', 'private.txt') })).status, 403)
-  assert.equal((await post('write', { path: path.join(a, 'escape', 'new.txt'), content: 'must not write' })).status, 403)
-  assert.equal((await post('write', { path: path.join(root, 'sibling.txt'), content: 'must not write' })).status, 403)
-})
-
-test('local file operations create, rename without clobbering and delete without following nested symlinks', async t => {
-  const { a, b, post } = await fixture(t)
-  const dir = path.join(a, 'new', 'nested'), file = path.join(dir, 'file.txt')
+test('local /fs mkdir stays inside the session root and refuses cross-project, root and symlink escapes', async t => {
+  const { a, b, get, post } = await fixture(t)
+  const dir = path.join(a, 'new', 'nested')
   assert.equal((await post('fs', { op: 'mkdir', path: dir })).status, 200)
-  assert.equal((await post('write', { path: file, content: 'new file' })).status, 200)
+  assert.equal((await fs.stat(dir)).isDirectory(), true)
+  assert.equal((await post('fs', { op: 'mkdir', path: path.join(b, 'private-dir') })).status, 403)
+  assert.equal((await post('fs', { op: 'mkdir', path: a })).status, 403)
+  assert.equal((await get('ls', { path: b })).status, 403)
+  await fs.symlink(b, path.join(a, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')
+  assert.equal((await post('fs', { op: 'mkdir', path: path.join(a, 'escape', 'newdir') })).status, 403)
+  const listed = await get('ls', { path: path.join(a, 'new') })
+  assert.equal(listed.status, 200); assert.deepEqual(listed.json.items.map(f => f.name), ['nested'])
+  assert.equal((await post('fs', { op: 'remove', path: path.join(a, 'new') })).status, 400)
+  assert.equal((await fs.stat(path.join(a, 'new', 'nested'))).isDirectory(), true)
+})
+
+test('local workspace adapter roots every sftp operation in the session directory', async t => {
+  const { a, b } = await fixture(t)
+  const pool = await createLocalWorkspacePool(a)
+  const disk = await pool.sftp()
+  assert.equal((await disk.readFile(path.join(a, 'main.js'))).toString(), 'first\r\nsecond\r\n')
+  assert.equal((await disk.stat(path.join(a, 'main.js'))).isFile(), true)
+  assert.equal((await disk.lstat(path.join(a, 'main.js'))).isFile(), true)
+  assert.equal(await disk.realpath(path.join(a, 'main.js')), await fs.realpath(path.join(a, 'main.js')))
+  assert.equal((await disk.readPartial(path.join(a, 'main.js'), 2, 3)).toString(), 'rst')
+  await assert.rejects(() => disk.readPartial(path.join(a, 'main.js'), 0, 5 * 1024 * 1024), /Invalid bounded read/)
+  assert.ok((await disk.readdir(a)).some(entry => entry.filename === 'main.js'))
+
+  const dir = path.join(a, 'new', 'nested'), file = path.join(dir, 'file.txt')
+  await pool.mkdirTree(dir)
+  await disk.writeFile(file, Buffer.from('new file'))
+  assert.equal(await fs.readFile(file, 'utf8'), 'new file')
+  await disk.setstat(file, { mode: 0o600 })
+  if (process.platform !== 'win32') assert.equal((await fs.stat(file)).mode & 0o777, 0o600)
   const renamed = path.join(dir, 'renamed.txt')
-  assert.equal((await post('fs', { op: 'rename', path: file, dest: renamed })).status, 200)
+  await disk.rename(file, renamed)
   await fs.writeFile(file, 'keep')
-  assert.notEqual((await post('fs', { op: 'rename', path: file, dest: renamed })).status, 200)
+  await assert.rejects(() => disk.rename(file, renamed), error => error.code === 'EEXIST')
   assert.equal(await fs.readFile(file, 'utf8'), 'keep')
+  await disk.renameOverwrite(file, renamed)
+  assert.equal(await fs.readFile(renamed, 'utf8'), 'keep')
+  await disk.unlink(renamed)
+
   await fs.symlink(b, path.join(dir, 'external'), process.platform === 'win32' ? 'junction' : 'dir')
-  assert.equal((await post('fs', { op: 'remove', path: path.join(a, 'new') })).status, 200)
+  await assert.rejects(() => disk.readFile(path.join(dir, 'external', 'private.txt')), /outside/)
+  await assert.rejects(() => pool.mkdirTree(path.join(a, 'escape')), /outside|ENOENT/)
+  await pool.removeTree(path.join(a, 'new'))
   assert.equal(await fs.readFile(path.join(b, 'private.txt'), 'utf8'), 'other project')
+  await assert.rejects(() => disk.readFile(path.join(a, 'missing.txt')), error => error.code === 'ENOENT')
+  await assert.rejects(() => disk.mkdir(path.join(b, 'private-dir')), /outside/)
+
+  const version = await pool.execFile('git', ['--version'], { timeoutMs: 5000 })
+  assert.equal(version.code, 0); assert.match(version.stdout, /git version/)
+  await assert.rejects(async () => pool.execFile('node', ['--version']), /Only read-only Git inspection/)
 })
 
 test('local adapter supports an aliased workspace root and rejects a root symlink retarget', async t => {
@@ -94,15 +106,13 @@ test('local adapter supports an aliased workspace root and rejects a root symlin
   await assert.rejects(() => disk.readFile(path.join(alias, 'a.txt')), /outside/)
 })
 
-
-test('local preview refuses FIFOs instead of blocking the Web server', { skip: process.platform === 'win32' }, async t => {
-  const { a, get } = await fixture(t)
+test('local adapter refuses FIFOs instead of blocking the Web server', { skip: process.platform === 'win32' }, async t => {
+  const { a } = await fixture(t)
   const pipe = path.join(a, 'dev.pipe')
   execFileSync('mkfifo', [pipe])
-  const read = await get('read', { path: pipe })
-  assert.equal(read.status, 415)
+  const pool = await createLocalWorkspacePool(a), disk = await pool.sftp()
+  await assert.rejects(() => disk.readFile(pipe), error => error.httpStatus === 415)
 })
-
 
 test('Windows workspace-root identity ignores case and separator differences', () => {
   assert.equal(sameLocalPath('C:\\Projects\\App', 'c:/projects/app', path.win32), true)

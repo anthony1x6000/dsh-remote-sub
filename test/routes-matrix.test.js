@@ -48,19 +48,12 @@ const ROUTES = [
   { path: '/dsh-remote/update-apply', allow: ['POST'], body: true },
   { path: '/dsh-remote/update-reload', allow: ['POST'] },
   { path: '/dsh-remote/update-mode', allow: ['POST'], body: true },
-  { path: '/dsh-remote/explorer-auto-open', allow: ['GET', 'POST'], body: true },
   // workspace cleanup routes (issue #96)
   { path: '/dsh-remote/workspace-mirrors', allow: ['GET'] },
   { path: '/dsh-remote/workspace-cleanup', allow: ['POST'], body: true },
   // fs surface (lib/routes-fs.js)
   { path: '/dsh-remote/ls', allow: ['GET', 'POST'], noMethodGuard: true },
-  { path: '/dsh-remote/read', allow: ['GET', 'POST'], body: true },
-  // GET-only: it answers a byte stream, so there is no body contract to probe.
-  { path: '/dsh-remote/download', allow: ['GET'] },
-  { path: '/dsh-remote/write', allow: ['POST'], body: true },
   { path: '/dsh-remote/fs', allow: ['POST'], body: true },
-  { path: '/dsh-remote/local-copy/read', allow: ['POST'], body: true },
-  { path: '/dsh-remote/local-copy/publish', allow: ['POST'], body: true },
 ]
 
 const WRONG_METHOD = { GET: 'POST', POST: 'GET' }
@@ -132,9 +125,7 @@ test('with no machine bound, file operations answer a JSON explanation instead o
   try {
     const fsCalls = [
       { path: '/dsh-remote/ls', body: { path: '/' } },
-      { path: '/dsh-remote/read', body: { path: '/etc/hostname' } },
-      { path: '/dsh-remote/write', body: { path: '/tmp/a', content: 'x' } },
-      { path: '/dsh-remote/fs', body: { op: 'list', path: '/' } },
+      { path: '/dsh-remote/fs', body: { op: 'mkdir', path: '/tmp/a' } },
     ]
     for (const call of fsCalls) {
       const r = await host.call(call.path, { body: call.body })

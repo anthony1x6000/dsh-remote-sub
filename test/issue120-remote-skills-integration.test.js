@@ -44,7 +44,7 @@ async function setup(t, backend = 'native') {
   return { host, registry, mirror, invalidations: () => invalidations }
 }
 
-test('REAL SshPool + fake sshd discovers remote skills; HTTP write invalidates the catalog', async (t) => {
+test('REAL SshPool + fake sshd discovers remote skills; HTTP mkdir invalidates the catalog', async (t) => {
   const { host, registry, mirror, invalidations } = await setup(t)
   const first = await registry.snapshot({ cwd: mirror })
   assert.equal(first.complete, true)
@@ -53,12 +53,16 @@ test('REAL SshPool + fake sshd discovers remote skills; HTTP write invalidates t
   assert.equal((await registry.get('alpha', { cwd: mirror })).content, 'old remote body')
   assert.equal((await registry.get('beta', { cwd: mirror })).content, 'agents body')
 
-  const response = await host.call('/dsh-remote/write', {
+  const exec = { agent: { id: 's-1', session: { id: 's-1', header: { cwd: mirror } } } }
+  await host.tool('rw_write_file').execute({ path: '/srv/app/.dsh/skills/alpha/SKILL.md', content: AFTER, mkdir: false }, exec)
+  assert.equal(host.routes.get('/dsh-remote/fs') !== undefined, true, 'the HTTP mkdir mutation route must exist')
+  const beforeHttp = invalidations()
+  const response = await host.call('/dsh-remote/fs', {
     method: 'POST',
-    body: { path: '/srv/app/.dsh/skills/alpha/SKILL.md', content: AFTER },
+    body: { op: 'mkdir', path: '/srv/app/http-created' },
   })
   assert.equal(response.status, 200, response.raw)
-  assert.ok(invalidations() >= 1, 'the HTTP mutation reached provider control.invalidate')
+  assert.ok(invalidations() > beforeHttp, 'the HTTP mutation reached provider control.invalidate')
   const next = await registry.snapshot({ cwd: mirror })
   assert.equal(next.skills[0].description, 'After')
   assert.equal((await registry.get('alpha', { cwd: mirror })).content, 'new remote body')

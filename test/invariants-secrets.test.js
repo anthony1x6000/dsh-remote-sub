@@ -50,8 +50,6 @@ const SAFE_CALLS = [
   { path: '/dsh-remote/test-connect', body: { id: MACHINE.id, host: MACHINE.host, username: 'root', password: '' } },
   { path: '/dsh-remote/home', body: {} },
   { path: '/dsh-remote/ls', body: { path: '/' } },
-  { path: '/dsh-remote/read', body: { path: '/etc/hostname' } },
-  { path: '/dsh-remote/write', body: { path: '/tmp/x', content: 'x' } },
   { path: '/dsh-remote/fs', body: { op: 'mkdir', path: '/tmp/y' } },
   { path: '/dsh-remote/machines', body: { action: 'update', id: MACHINE.id, host: MACHINE.host, username: 'root' } },
   { path: '/dsh-remote/machines', body: { action: 'delete', id: 'm-nope' } },
@@ -124,7 +122,7 @@ test('the audit log records the operation, never the credential', async () => {
   try {
     // Drive an audited operation that fails at the network layer: the audit line
     // must exist, and must not contain the secret it was configured with.
-    await host.call('/dsh-remote/write', { body: { path: '/home/user/audited.txt', content: 'x' } })
+    await host.call('/dsh-remote/fs', { body: { op: 'mkdir', path: '/home/user/audited-dir' } })
     const audit = await host.call('/dsh-remote/audit?limit=100', { method: 'GET' })
     const onDisk = path.join(host.root, 'audit.log')
     let fileText = ''
