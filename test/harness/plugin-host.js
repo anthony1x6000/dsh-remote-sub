@@ -174,7 +174,7 @@ export async function createHost({ machines = [], currentId = null, config = {},
       return t.execute(parsed, { sessionId: args.__sessionId })
     },
     async dispose() {
-      for (const fn of cleanups.splice(0)) { try { fn() } catch { /* already disposed */ } }
+      for (const fn of cleanups.splice(0)) { try { await fn() } catch { /* already disposed */ } }
       provided.clear()
       delete process.env.DSH_HOME
       try { rmSync(home, { recursive: true, force: true }) } catch { /* windows lock */ }

@@ -3,6 +3,11 @@
 All notable changes to **dsh-remote**.
 
 ## Unreleased
+### 会话级 tailcat 隧道（按需启动、agent 结束即停止）
+
+- 新增 `tailcatSession` / `tailcatSessionRemoteBinary` / `tailcatSessionMaxRuntimeSec` 配置与机器字段。首次会话绑定远程工具调用时，通过正常 SSH 通道在远端 user systemd 管理器启动受 `RuntimeMaxSec` 限制的 tailcat 服务，本机 tailcat 生成并读取客户端密钥，服务只允许该 `nodekey`；读取生成的地址后，会话连接用隔离的 OpenSSH 参数（`-F /dev/null`、BatchMode、无认证方式、独立 known_hosts、`ProxyCommand=tailcat`）拨号。
+- 同一机器的多个会话共享一条隧道（持有者计数）；最后一个持有者离开、agent 空闲且名下没有运行中/停止中的后台任务（有任务时订阅任务事件，任务结束后再释放）、agent 销毁或插件关闭时停止远端 unit。静态 `tailcatAddress` 优先，不启动会话隧道；`test-connect` 探测不会启动。
+- 生成地址只保存在进程内存，状态接口仅返回安全的 `tailcatSession` 快照和机器行的 `tailcatTunnel` 状态，机器记录、机器列表、审计日志、工具结果和错误中均不出现地址（失败原因经过脱敏）。设置页与中英文文档补充对应选项。
 ### 将 Tailscale SSH 的额外验证（check）作为预期登录步骤返回批准链接
 
 - 使用 `openssh` 后端连接启用 Tailscale SSH `check` 的 tailnet 主机时，`ssh` 会输出 `Tailscale SSH requires an additional check` 和 `https://login.tailscale.com/a/...` 批准链接，然后等待用户在浏览器中批准。以前 `rw_connect` 的探测超时会把链接丢掉，只报探测超时；SFTP 打开也会等到 `commandTimeoutMs` 才把这段输出当成超时错误。现在检测到批准链接后立即以 `TAILSCALE_SSH_CHECK` 失败（不重试），保留原始输出和链接。
