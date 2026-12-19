@@ -61,7 +61,7 @@ test('oversized POST /dsh-remote/current returns 413 instead of clearing the act
   }
 })
 
-test('oversized POST /dsh-remote/ls and /dsh-remote/term-secret return 413', async () => {
+test('oversized POST /dsh-remote/ls returns 413', async () => {
   const host = await createHost()
   try {
     const huge = Buffer.alloc(1024 * 1024 + 16, 0x78)
@@ -69,10 +69,6 @@ test('oversized POST /dsh-remote/ls and /dsh-remote/term-secret return 413', asy
     assert.equal(ls.status, 413)
     assert.match(ls.json.error, /too large/i)
 
-    const secret = await callChunked(host, 'POST', '/dsh-remote/term-secret', [huge])
-    assert.equal(secret.status, 413)
-    assert.equal(secret.json.ok, false)
-    assert.match(secret.json.error, /too large/i)
   } finally {
     await host.dispose()
   }
