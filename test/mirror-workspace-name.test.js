@@ -99,7 +99,7 @@ test('/mirror does not create a workspace when the caller only picked a folder',
     })
     assert.equal(r.json.ok, true, 'the mirror itself must still be created')
     assert.ok(existsSync(r.json.localMirror), 'the mirror directory must exist on disk')
-    assert.equal(registry.creates.length, 0, 'settings / Remote Files must not grow a stray workspace')
+    assert.equal(registry.creates.length, 0, 'a folder-only pick must not grow a stray workspace')
   })
 })
 
