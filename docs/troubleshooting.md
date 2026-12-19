@@ -1,211 +1,71 @@
-# 排查手册（dsh-remote）
+# 排障（dsh-remote）
 
-> 从 README 搬来的完整版：每一条「已修」背后都有根因故事与设计权衡，读它们能少走很多弯路。
-> 只想快速自救请看 [README 的常见问题速查](../README.md#常见问题--排查)。
+当前插件常见问题的快速排查：SSH 主机、凭据、远程工作区、镜像与 Agent 工具。一句话参考见 [详细参考的常见问题](reference.zh.md#常见问题--排查)。
 
-## 多台主机都出现“Connection lost before handshake”
+## 远程工作区与宿主原生功能
 
-这表示 SSH 在认证前断开，单凭它不能确定服务器没运行 sshd、密码错误或算法不兼容。先在运行 DSH 的同一台机器／同一环境中用系统 `ssh` 测试相同地址和端口；若命令行可连接，可在设置 → 远程工作区 → 编辑主机中把“连接后端”改为 `openssh` 后测试，复用系统 SSH 的配置与认证能力。若命令行也失败，检查该环境的 VPN、网络路径和服务器来源 IP 限制。
+**宿主原生文件预览显示的是本地镜像内容** —— 默认 `workspaceFilesRemote: true` 会让宿主原生 `workspaceFiles` 请求（预览、字节窗口、工作区文件列表）按会话绑定读取远端；只有把它设为 `false` 才会退回读取本地镜像。
 
-原生后端对认证前断开的连接最多重试一次，不重复执行命令，不自动开启弱算法或跳过主机指纹检查。更改主机和卸载会取消未完成的握手，避免遗留连接积累。用户名和密码验证尚未开始时，更换用户名不能解决握手阶段的断开。
+**插件的文件树、编辑器、搜索页、Git 面板或终端不见了** —— 这些工作台功能已移除。请使用 Agent 的 `rw_*` 工具、宿主原生文件预览或你自己的 SSH 客户端；本地项目继续使用宿主原生工具。
 
-## 自动更新提示“无法连接 npm registry”
+**`@` 能列出远程文件，但宿主内置读文件工具打不开** —— 宿主内置读写工具面向本地文件系统（远程会话中是本地镜像），远程会话会拒绝普通写入工具修改镜像路径。远程内容请使用 `rw_read_file`、`rw_write_file`、`rw_edit`、`rw_exec`，或 `rw_download` / `rw_upload`。
 
-更新请求来自 DSH 的 Node 宿主进程，浏览器或 npm CLI 可联网不代表该进程也使用相同的代理。更新器会读取 `HTTPS_PROXY`／`https_proxy`、`HTTP_PROXY`／`http_proxy` 和 `NO_PROXY`／`no_proxy`；需要代理时请在启动 DSH 前配置这些进程环境变量。支持 HTTP(S) CONNECT 代理，保留证书校验；企业代理 CA 应通过正常 Node CA 配置提供。
+**远程文件链接或 Markdown 预览打开了错误的一侧** —— SFTP 文件链接处理器只会在会话 cwd 确实位于已登记远程镜像中时接管，本地会话保持原生预览。原生工作区列表和预览在 `workspaceFilesRemote` 开启时读取远端来源。若链接仍失败，先确认会话 cwd 属于该镜像，再用 `rw_stat` / `rw_read_file` 检查远端路径。
 
-npm 源不可用时，更新器尝试官方 GitHub Release 的稳定版及版本对应安装包。GitHub 资产必须提供 SHA-256 摘要，下载内容必须匹配；npm 内容仍按 `dist.integrity` 验证。摘要不匹配、缺少可信校验信息或两个来源都不可达时不会安装。`NO_PROXY` 允许指定不走代理的域名和端口。
+**Agent 看不到远端 `AGENTS.md` / `CLAUDE.md`** —— 远程指令注入按会话生效，在工作区选择及 `rw_*` 文件访问后更新。离线机器会静默降级；重新连接后重试。这些文件直接从远端读取，而不是只看本地镜像。
 
-代理和备用源修复需要安装包含这些改动的版本，旧客户端不会自行获得新逻辑。以上来源均不可达时，请保留具体错误代码，并检查 DSH 所在环境的代理、DNS、VPN和证书配置。
+**远程项目技能没有出现** —— 远端工作区的 `.dsh/skills`、`.agents/skills` 以及登录用户 HOME 下配置的用户级技能目录会被发现；写入、推送和 autoPush 会立即失效缓存，外部修改由只失效、不联网的刷新兜底。检查 `remoteUserSkillDirs` 与远端登录用户的 HOME。
 
-**`@` 能列出远程文件，但内置读文件工具打不开** —— harness 自带工具看到的是**本地镜像**，要等 `rw_sync` 下载后才有内容。读远程文件请用 `rw_read_file` 或侧栏远程文件 tab。
+## SSH 与认证
 
-**远程会话里的文件链接打不开**（issue #55）—— 已修。链接被点开时 harness 会把它变成
-`dsh-resource://file/session/<会话>/<路径>`，然后交给内置的文本预览去读；而那个预览读的是**本机**
-文件系统，远程会话的 cwd 是**本地镜像目录**（`rw_sync` 之前是空的），所以打开只会失败。
-插件现在注册了一个更高优先级的地址处理器，把这个地址按远程主机解析后用 SFTP 打开（和侧栏「远程文件」同一个编辑器）。
-安全边界是保守的：只有当该会话的 cwd **确实落在某个镜像目录里**、镜像表已加载、且链接本身也能被同一个
-路径解析器映射时才接管。本地会话与页面刚加载的那一瞬间仍然走内置预览 —— 不会把本地文件误当成远程文件。
-远程会话里如果引用的是镜像之外的**本机绝对路径**（例如 POSIX 远端下的 `D:/tmp/report.md`），路由同样
-交还内置本地预览，不再先认领、再显示「无法对应到远端路径」的错误页。路由与正文现在共用一个解析结果。
-工作区不是镜像的会话仍保持原有安全边界；其中绝对远端路径请用侧栏「远程文件」或 `rw_read_file` 打开。
-远程会话里的 `.md`/`.markdown` 同样走这条 SFTP 链路并在标签里预览（issue #74）。以前为了保住内置 Markdown 渲染把它们交回去（issue #64），但那个预览读的是本地镜像，文件还没 `rw_sync` 时就是 `ENOENT`。现在预览的是远端内容，用宿主自带的 Markdown 渲染；宿主没有该组件时才显示源码。本地会话仍然走内置预览。图片在侧栏远程文件树里直接内联显示 png/jpg/gif/webp/svg/bmp（issue #66，>2MB 退回下载按钮）。文档正文里的相对插图（如 `![](img/a.svg)`）同样按**该会话**的远端绑定读取，并以 `data:` URL 内联渲染；绝对 `http(s)` 图片保持原样，读不到或超过 2MB 时退回替代文字，源码模式不读任何图片（issue #183）。
+**主机指纹变了** —— 先在远端核验新指纹，再重新信任（参考中另有 `/remote forget-key`）。`hostKeyMode: 'verify'` 拒绝未知主机，`accept-new` 首次信任。
 
-**SFTP 操作一旦超时就永远卡死**（issue #65）—— 已修（0.8.52+）。旧版里一次撞满 20s 超时的 SFTP 操作会把
-该机器在本进程内的全部 SFTP 工具拖到永久超时（`rw_exec` 却正常），只能断连重连。现在超时即置死该通道、
-后续请求立即失败；native 后端连续两次超时会废弃整条连接重新握手，openssh 后端会重建 sftp 子进程——
-一次网络抖动不再需要用「断开重连」来收场。顺带，`rw_edit` 改成了「临时文件 + rename」原子写，
-写一半超时不会再把远端文件截成 0 字节，原文件的权限位也会保留。
+**报「认证失败」** —— 检查用户名、密码和私钥路径；加密私钥要填 Passphrase；主机要求 OTP/MFA 时勾选 `keyboardInteractive`。已保存密码不会回显到表单，密码框留空且显示已保存占位时表示保留原值。
 
-**远程操作受不受本机 sandbox 约束？**（0.8.54+）—— 受。以前不受：本机会话有 `ctx.sandboxPolicy`
-（read-only / workspace-write / danger-full-access），而 `rw_*` 工具在远端执行**完全没有策略**，
-于是一个 read-only 会话照样能改任意一台可达机器上的任意文件——沙箱没有被绕过，它对另一台机器根本
-没有发言权。现在插件在**工具边界**套用同一套已解析的模式：
+**主机只允许 GSSAPI/Kerberos** —— 在设置 → 远程工作区把机器后端改为 `openssh`，并使用 `~/.ssh/config` 中具体的 Host 别名配合 `useSshConfig`；本机 `ssh` 会在 `kinit` 后完成登录，并遵循 `ProxyCommand`、`PKCS11Provider`、`Match` 等配置。命令行等价写法：`rw_connect(host="<alias>", useSshConfig=true, backend="openssh")`。
 
-- `read-only`：拒绝远端写入、拒绝跑命令（读和连接仍可用，否则连机器都看不了）；
-- `workspace-write`：远端写入必须落在工作区根之内（按路径围栏），命令放行；
-- `danger-full-access`：全放行。
+**`~/.ssh/config` 没有生效** —— 插件把 SSH 配置作为连接字段来源。保存主机会写入受管块（`# dsh-remote: managed`），也可以编辑 `~/.ssh/config` 后刷新；手写的同名 Host 块不会被覆盖。裸 `Host *` 只是兜底默认，不算点名主机。
 
-为什么是工具层围栏而不是 `ctx.sandbox.confine()`：后者的语义是「把 argv 包起来在**本机** spawn」，
-而我们的进程跑在 SSH 通道的另一端——核心文档自己也写明「远端执行会**替换**周边 capability seam」。
-所以拒绝时抛出的是**官方同形状**的 `FS_SANDBOX_DENIED`（带 `[sandbox: …]` 与升级提示），模型的
-升级重试路径不受影响。
+**连不上内网机器 / 多级跳板** —— 配置跳板机（`proxy`），或用 `openssh` 后端配合 SSH 配置里的 `ProxyJump`；最多支持 8 级跳板。凭据不会跨跳板继承，每一跳可单独设置密钥或 agent。
 
-**威胁模型要讲清楚**：这是**遏制，不是安全边界**（与官方 `dsh-fs-sandbox` 文件头的口径一致）。
-路径按字典比较，远端机上的符号链接与 TOCTOU 可以绕过；一旦 bash 跑起来，它用的是该用户自己的权限。
-它真正买到的，是「受限会话不会**误**改工作区外的远端文件，且 read-only 会话不会偷偷跑命令」。
-需要硬边界的部署，请在**远端那一侧**做（容器、按用户隔离、文件系统 ACL）。
-不想用可设 `remoteSandbox: 'off'`（或 `'inherit'` 之外的值显式指定某一模式）。
+**想把 docker 容器当工作区** —— 不需要容器专用代码。容器映射了 sshd 端口时，用跳板机方式连接 `127.0.0.1:<端口>`；没有暴露端口时，用 `openssh` 后端配合 `~/.ssh/config` 中的 `ProxyCommand`（例如 `docker exec -i <container> ...`）。Windows 上请让 `ProxyCommand` 保持为不含 shell 元字符的单条命令（Windows OpenSSH 不展开它），或把 SSH 可执行文件指向 Git Bash 的 `ssh.exe`。
 
-**密钥库写不进去时，密码会明文落盘吗？**（0.8.54+）—— 默认**不会**。以前系统密钥库失败
-（keychain 锁着 / 缺 secret-tool / Windows DPAPI 缺程序集）会**回退明文**写进 `machines.json` 并
-给个警告——你本来要的是加密，结果反而更不安全，而「密钥库正好坏了」恰恰是最不容易注意到的时候。
-现在默认 `credentialFallback: 'refuse'`：**不保存**该密码，机器照常保存但没有凭据，界面明确报出
-密钥库失败原因。想要旧行为（宁可明文也要能连）就设 `credentialFallback: 'plain'`。
-主动关掉加密（`backend: 'plain'`）不受影响，那本来就是明文。
+**Tailscale SSH 的 `check` 模式** —— `ssh` 要求额外验证时，`rw_connect` 和 SSH 工具会直接返回 `https://login.tailscale.com/a/...` 批准链接而不是超时。打开链接批准后重试；远程会话中的 Agent 会把链接转交给你。
 
-**机器多了怎么不选错？**（0.8.54+）—— 给机器打**分组标签**：`environment`（prod/staging…）、
-`location`（shanghai/gpu-lab…）、`description`、`tags`（一组自由标签）。它们纯粹是标签，不改变任何
-连接行为。`rw_machines` 支持按这些维度筛选（维度之间 AND，标签之间 OR）：
-`rw_machines(environment="prod", tags="gpu")`。筛不到时会列出**当前有哪些分组**，省得你猜标签拼法。
-设置页同样可以编辑。机器一多，「选对机器」就从记性变成了筛选。
+**tailcat 拨号失败** —— 检查 `tailcatAddress`（以及可选密钥/可执行文件）、远端是否运行 `tailcat serve <ssh-port>`，并确认地址已保密。该机器会自动切到 `openssh` 后端并以 tailcat 作为 `ProxyCommand`；请固定 tailcat CLI 版本。
 
-**多级跳板机怎么办？**（0.8.54+）—— 支持**多跳链路**（等价 OpenSSH 的 `ProxyJump a,b,c`）：
-跳板机自己也可以带 `proxy`，链路从**最远一跳**往里建，每一跳都通过上一跳已建立的连接拨号。
-两个关键约束：**凭据不跨跳继承**（绝不把目标机的私钥递给中间机——既通常没被授权，也等于把不该给的
-秘密给了它）；链路深度超过 8 跳会明确报错，用来把**配置成环**变成一条清晰的错误，而不是无限递归。
-每一跳可以自带 `privateKeyPath` / `useAgent` / `hostKeyMode`，没写就沿用操作者自己的 ssh 环境。
+## 凭据与设置
 
-**能在 DSH 里直接开一个远端终端吗？**（0.8.54+）—— 能，**内嵌 PTY 终端**。`rw_exec` 是「跑一条命令
-就关」，没有 PTY、stdin 也回不去，所以 `vim`、`top`、`sudo` 提示符、全屏 TUI 都用不了。
-现在 `pool.shell()` 打开一条**持久的 PTY 通道**，终端会话归宿主所有：关掉浏览器不会杀掉远端 shell
-（写了一半的 vim 能活过刷新），每个会话有 30 分钟空闲回收、进程内最多 8 个（免得打爆远端
-`MaxSessions`），插件卸载时全部挂断。
+**密码会明文保存吗？** —— 默认 `credentialFallback: 'refuse'`：系统凭据存储失败时不保存密码、保留机器并报告失败，绝不降级为明文。设为 `'plain'` 才恢复带警告的旧回退。主动关闭加密是另一项独立设置。
 
-传输方式刻意做得很朴素：远端会话在**宿主**，浏览器**轮询**输出增量（输入是单独请求、立即写入，
-所以打字从不排队等轮询）。这样不依赖宿主是否暴露 WebSocket 升级路径。路由是
-`/dsh-remote/term/{open,input,output,resize,close,list}`，每个都先按**会话**解析绑定——
-开在 A 机的终端，绑到 B 机的请求既看不到也驱动不了。
+**填了凭据却提示「No credentials」** —— 开启加密且安全存储不可用时，密码没有真正写入。修好凭据存储后重新保存，或用当前表单值点击「检测连接」验证。
 
-**机器换了 IP / 用户名，工作区要全部重建吗？**（issue #67）—— 不用（0.8.52+）。在设置页编辑该机器的新
-地址并保存，或 `rw_connect(machineId=…, host=…, username=…, port=…)` 同传新地址：该机器名下所有工作区
-镜像会**原地重绑**（改写镜像的 `.dsh-remote-meta.json`），本地内容保留、无需重新同步，保存后会提示重绑了
-几个镜像。镜像目录名不会跟着改（活 session 的 cwd 在其中），目录名只是显示标签、不影响连接。
+**「检测连接」用哪个密码？** —— 使用当前表单值，留空的密码/私钥/passphrase 会沿用该机器已保存的值。打开设置页或刷新主机列表只读取本地配置，不登录任何主机；每次点击只探测这一台并显示耗时。
 
-**远程会话看不到工作区的 AGENTS.md**（issue #68）—— 已修（0.8.52+）。核心的指令加载只认本地文件系统，
-而远程会话的 cwd 是本地镜像，远端仓库的 AGENTS.md 以前永远进不了模型上下文。现在 `rw_pick_workspace`
-成功时会对远程工作区做浅扫（根 + 向下 ≤2 层，同目录先读 `AGENTS.md` 和 `CLAUDE.md`，再读 `AGENTS.local.md` 和 `CLAUDE.local.md`），把命中的文件按三向安全
-规则同步进本地镜像（根级文件由此进入核心自己的注入链路，与本地会话一致），并把路径+标题索引渲染进
-system prompt，提示模型编辑前用 `rw_read_file` 阅读嵌套层的指令。全树递归扫描与插件侧全文注入都**刻意
-不做**（前者会扫穿多项目根目录，后者会与核心的注入管线并行打架）。
+**报「SSH agent unavailable」** —— 机器开启 `useAgent`，但运行 DSH 的进程没有 agent socket（`SSH_AUTH_SOCK`）。先启动 agent 并带着它启动 DSH，或改为保存密码/私钥。
 
-**读了远程子目录的文件，子目录里的 AGENTS.md 会自动进上下文吗？**（issue #71）—— 会（0.8.53+）。
-#68 只修了静态部分（工作区浅扫 + 索引行）；动态部分当时还断着，原因是核心的增量注入只认
-`read`/`write`/`edit` 且只认 `file_path` 参数，而 `rw_read_file` 名字和参数都对不上，且它做作用域
-扩展时用的是**本地**路径——远程绝对路径映射不到镜像 cwd，三个断点任一都足以让注入永不发生。
-现在插件自己在 `tools/result` 里接 `rw_*` 文件触碰，取「被访问目录 → 工作区根」的**整条目录链**
-（不是最近一层，与本地会话一致：读 `a/b/c.ts` 会同时收 `a/AGENTS.md` 和 `a/b/AGENTS.md`），逐层
-`stat` 后把当前内容合成**一条** user message 注入。几个关键边界：cwd 自己那层不重扫（核心 baseline
-已覆盖，所以读工作区根下的文件不触发任何额外扫描）；按内容摘要 per-session 去重，同内容只注入一次；
-远端修改后下次触碰即重新注入；注入过的文件被删除会发一条「已移除」提示；单次注入有 16 KB 预算；
-机器离线时整条链路静默降级，既不挂工具调用也不挂 prompt 组装。注入消息用插件自己的
-`source.kind`（`dsh-remote-instructions`），核心的状态机只认领它自己的 `agent-instructions`，两条
-注入路径不会互相打架。
+**主机设置打开慢或状态过期** —— 打开页面不会连接主机；离开页面会中止在途检测。每台机器独立绑定自己的工作区，不存在「当前远程机」。
 
-**`rw_exec` 能像内置 shell 那样自定义超时/取消/转后台吗？**（issue #70）—— 能（0.8.53+）。
-底层 `pool.exec` 本来就支持 `timeoutMs` 与 `AbortSignal`，缺的是接线，现在补齐三件事：
-① `timeoutMs` 参数（clamp 到 1000–600000，缺省仍用 `commandTimeoutMs`，超时文案打印**实际生效**的值，
-不会印错成配置值）；② `exec.signal` 透传给 `pool.exec`——点「停止」会真的 SIGTERM 掉远端进程并立即
-返回，不用再等满超时；③ `run_in_background: true` 立即返回 job id（用现成的 `job_output` 读、
-`job_kill` 停），以及超时**转后台**而非直接杀（`promoteOnTimeout`，默认开）。后台/转后台依赖核心的
-`jobs` 服务；没有该服务的组合（最小嵌入、测试替身）自动退化为只有前台执行——即 0.8.52 的行为，
-不会因此加载失败。
+## 沙箱与安全
 
-**远程会话里的终端还是本机的**（issue #55）—— 已解决（0.8.75+），什么都不用点。
-侧栏终端的 shell 菜单里一直有插件贡献的 **remote ssh**：那是一个按 cwd 智能路由的启动器——
-会话落在远程镜像里就 `ssh` 进远端工作目录，否则自动回落成本地 shell。0.8.75 起它进一步成为
-**默认 shell**：只要宿主没另外配置默认终端、你也没在 shell 菜单里手动选过别的，点「打开终端」
-在远程会话里就直接落进远端（本地会话照旧开本地终端，启动器会替你分流）。两个保险：菜单里手动
-选过其他 shell 的话你的选择永远优先；想回到纯手动就在配置里设 `remoteTerminalDefault: false`
-（remote ssh 仍会留在菜单里）。只想偶尔跑一条远程命令用 `rw_exec`
-（要交互式 PTY 就加 `pty: true`）。
+**远程操作如何套用本地沙箱？** —— `remoteSandbox` 默认 `inherit`，在工具边界套用本地解析出的沙箱模式：`read-only` 拒绝远端写入和命令，`workspace-write` 把远端写入围在工作区根目录内，`danger-full-access` 全放行。拒绝沿用官方 `FS_SANDBOX_DENIED` 形状，升级权限提示仍可工作。这是**遏制，不是安全边界**：路径按字典比较，远端符号链接/TOCTOU 仍可能绕过，shell 以登录用户权限运行。只有接受这些限制时才设为 `remoteSandbox: 'off'`；硬边界必须在远端一侧部署。
 
-**侧边栏「文件」面板显示的怎么是本地目录？** —— 那不是 bug，是镜像工作模型的地基：远程会话的
-cwd 就是 `$DSH_HOME/remote-workspaces/…` 的本地镜像（编辑与 `rw_*` 工具都在这份副本上干活，再同步回
-远端）。要看远端实时目录树，用「远程文件」页签——0.8.82 起，进入远程会话时它会**自动展开**
-（better-sidebar 与宿主原生右栏两个世界都生效；设置页可关）。若它没出现，手动点右栏引导卡里的
-「远程文件」即可。
+**审计日志** —— `auditLog: true` 时，命令与文件操作追加到运行 DSH 主机的 `$DSH_HOME/remote-workspaces/audit.log`。设置页可预览，也可用本机程序打开；浏览器无法直接打开宿主机文件。
 
-**远程终端还要输密码吗？** —— 不用（0.8.81+）。只要你在这台机器的设置里存过密码（明文注册表或
-操作系统钥匙串都行），终端里 ssh 的密码提示会由本机凭据桥自动应答；用私钥 / agent / `~/.ssh/config`
-别名的机器本来就不问。动态码（OTP）机器仍需每次输入——那是一次性码，没法替你存。
+## 镜像与同步
 
-**主机指纹变了** —— `/remote forget-key`（或设置页 → 机器 → 重新信任）。
+**镜像里缺目录** —— 默认忽略规则跳过 `.git`、`node_modules` 等；编辑 `$DSH_HOME/remote-workspaces/.dsh-remote-ignore`（gitignore 语法）后重新 `rw_sync`。
 
-**连接报「认证失败」** —— 检查用户名/密码/私钥路径；加密私钥要填 Passphrase；需要动态码时勾选 keyboard-interactive。
+**`rw_sync` / `rw_push` 报冲突** —— 两边都改过的文件会被跳过并列出，绝不静默覆盖；手动合并后重试，或传 `force=true`。同步完成只表示该次操作结束，不保证之后两端持续一致。
 
-**连不上内网机器** —— 填「跳板机」主机（也可先把跳板机本身配成一台机器）。
+**文件太大或被跳过** —— `maxFileBytes` 限制读取、写入和同步（0 表示不限制）。单文件可用 `rw_download` / `rw_upload` 在上限内搬运；`rw_sync` 还有文件数和深度上限，达到时会标记 `TRUNCATED`。
 
-**能不能拿远程主机上的 docker 容器当工作空间？**（issue #56）—— 能，**不需要改插件**；
-插件对容器没有任何专门代码，但下面两条既有配置已经完整覆盖这个需求。请按容器**有没有对外暴露端口**二选一：
+**Windows 远端** —— 命令会自动探测 Git Bash；`config.shell` 可固定路径或设为 `native`。远端有 `pwsh` 时可启用 `persistentPowerShell: true`，在多次 `rw_exec` 间保留 PowerShell runspace。读取 GBK 文件请设置 `encoding: 'gbk'`。所有文件操作都走 SFTP。
 
-- **A：容器把 sshd 端口映射出来了**（例如 `docker run -p 127.0.0.1:2222:22 …`）—— 纯「跳板机」配置：
-  Host 填 `127.0.0.1`、Port 填 `2222`、用户/私钥填容器里的，再把「跳板机」主机填**那台远程主机**。
-  为什么这样文件就能落到容器里：`proxy` 的语义是「**在跳板机上**连 `<host>:<port>`」
-  （`lib/pool.js` 的 `pclient.forwardOut(...this.config.host, this.config.port...)`），
-  拿到的通道会被当成主连接自己的 transport（`opts.sock`），于是 SFTP 走的是**容器自己的 sshd** ⇒
-  `rw_list_dir`/`rw_read_file`/`rw_write_file`/`rw_sync` 全部读写的都是容器内的文件。
-  命令行等价写法：`rw_connect(host="127.0.0.1", port=2222, username="<容器用户>", privateKeyPath="<私钥>")`。
-  要求：远程主机的 sshd 允许转发（`AllowTcpForwarding yes`，默认就是）。
-- **B：容器没有暴露端口** —— 纯 `~/.ssh/config` + 系统 OpenSSH 后端，在**本机** `~/.ssh/config` 写：
+## 更新与生命周期
 
-```sshconfig
-Host devbox
-    HostName devbox.invalid
-    User dev
-    IdentityFile ~/.ssh/id_ed25519
-    ProxyCommand ssh <远程主机> docker exec -i <容器名> sh -c 'exec socat - TCP:127.0.0.1:22'
-```
+**DSH 升级后插件消失了** —— DSH 兼容性检查跳过了整个 bundle；安装覆盖当前 DSH 版本的插件（见参考的 DSH 版本兼容性）。若自动更新仍在等待，在设置 → 远程工作区 → 插件偏好中查看进度、失败原因和重试操作。
 
-  然后 `rw_connect(host="devbox", useSshConfig=true, backend="openssh")`。
-  为什么 `exec` 和文件操作**都会**进容器：`openssh` 后端把别名原样交给 `ssh`，
-  自己**从不**生成 `ProxyCommand`（`lib/openssh.js` 明确不传，就是为了让 `~/.ssh/config` 说了算），
-  而 `ssh -s <目标> sftp` 与 `ssh -- <目标> <命令>` 走的是同一条流 ⇒ 两者都穿过这个 ProxyCommand。
-  要求：容器里有 sshd，且有 `socat`（或用支持 stdio 的 `nc`）。
-  ⚠️ **Windows 上有个坑**：POSIX OpenSSH 会把 `ProxyCommand` 交给 shell 展开，**Windows 自带的 OpenSSH 9.5 不会**
-  （实测它把整串按字面当成 argv）。所以在 Windows 跑本插件时，要么把 `ProxyCommand` 写成
-  不含 shell 元字符的单条命令，要么把「ssh 路径」指向 Git Bash 的 `ssh.exe`。
-  （另：`docker exec -i` 传二进制是否逐字节无损，我这边没有 docker 环境验证过，B 方案建议先用小文件试。）
+**CLI 更新后旧服务仍在运行** —— 重启 DSH Web 并刷新浏览器，让宿主半与客户端半同时切换。运行中的服务版本与已安装版本不一致时，设置页会给出提示。
 
-**企业机器只允许 GSSAPI/Kerberos（`kinit` 后 `ssh` 能进，插件进不去）** —— 在设置 → 远程工作区 → 高级配置里把「连接后端」改成 **`openssh`**（调用本机 `ssh`），并勾选「使用 ssh_config 别名」，Host 填 `~/.ssh/config` 里那个**别名**（不是 IP）。这样登录由本机 ssh 用你的 Kerberos 票据完成，且 `ProxyCommand`、`GSSAPIAuthentication` 等全部照 `~/.ssh/config` 生效 —— **配置只有 `~/.ssh/config` 一个来源**（issue #50/#51）。命令行等价写法：`rw_connect(host="<别名>", useSshConfig=true, backend="openssh")`。
-
-**`rw_sync`/`rw_push` 报冲突** —— 两边都改过的文件会被跳过并列出（绝不静默覆盖）；手动合并后重试，或用 `force=true` 以一边为准。
-
-**Windows 远程** —— 全部走 SFTP，不依赖 POSIX shell；中文文件用 `encoding=gbk`。
-
-**镜像里缺目录** —— 默认 ignore 会跳过 `.git`/`node_modules` 等；在 `$DSH_HOME/remote-workspaces/.dsh-remote-ignore` 调整（gitignore 语法）。
-
-**保存远程文件报 409** —— 打开后远端已被改动，重新读取再编辑。
-
-**密码怎么加密保存** —— 勾选「加密保存密码」：macOS 钥匙串 / Windows DPAPI / Linux secret-tool（libsecret）；后端不可用时回退明文。
-
-**密码框为什么是空的（星号在哪）** —— 出于安全，**任何密码都不会回传到浏览器**，所以输入框永远是空的；已经保存过密码时，输入框的占位符会显示
-`••••••••（已保存，留空 = 不修改）`，下方还有一行绿字说明。留空保存 = 沿用已保存的密码，填新值 = 覆盖。passphrase 与跳板机密码同理。
-机器列表里的「密码」标签也是这个含义（钥匙串里的密码同样算已保存）。
-
-**「测试连接」用哪个密码** —— 用你眼前这份表单，但**留空的密码/私钥/passphrase 会自动沿用该机器已保存的值**，所以「编辑一台已经连上的机器 → 直接点测试」是能过的
-（成功提示会注明「本次测试使用了已保存的密码」）。保存之后表单会**留在该机器上**，可以立刻点测试验证；想清空重来点「取消编辑」。
-
-**报「缺少凭据」但你确信填过** —— 说明保存时密码没有真正落盘：勾了「加密保存密码」而系统钥匙库不可用时，插件会**拒绝**把密码写成明文并给出警告
-（`credentialFallback` 默认 `refuse`）。看保存后有没有红色警告，按提示修好钥匙库再存一次，或用「测试连接」当场验证。机器没有密码/私钥/agent 时，编辑表单里会直接标黄提醒。
-
-**报「SSH agent 不可用」** —— 该机器勾了「使用 SSH agent」，但 DSH 宿主进程里没有 `SSH_AUTH_SOCK`（Windows 默认没有 agent 服务）。启动 DSH 之前把 agent 跑起来并导出
-`SSH_AUTH_SOCK`（或用 Pageant），或者取消勾选、改用密码/私钥。
-
-**升级后插件整个不见了** —— DSH 兼容性判定丢弃了 bundle，升到 **0.8.29+** 即可（见上文「DSH 版本兼容性」）。
-
-
-## Agent 说文件已生成，点击却提示远端不存在
-
-普通 `write/edit`、本地 shell 或 Python 写入的是本地镜像，并不等于文件已经保存到 SSH 主机。远程任务应使用 `rw_write_file`、`rw_edit` 或 `rw_exec`，提供链接前通过 `rw_stat` 或 `rw_read_file` 核验。
-
-1.1.2 起，远程会话会拒绝普通文件修改工具并提示远程替代工具。历史生成文件若只在安全的同名本地镜像路径中，文件页会显示“查看本地副本”；先只读确认，再选择“上传到远端并打开”。此操作保留原始字节、检查本地版本，且只创建新文件；远端出现同名文件时不会覆盖。权限错误不会转而显示本地内容。
+**断开后工具调用失败** —— 调用 `rw_disconnect` 释放该会话的连接池，再用 `rw_connect` 重连，重试前用 `rw_stat` 检查远端状态。其他机器的会话保留自己的连接。

@@ -10,9 +10,9 @@
 
 由 [@flymysql](https://github.com/flymysql) 维护 · [主页](https://flymysql.github.io/dsh-remote/) · [博客](https://gitpull.cn) · [讨论区](https://github.com/flymysql/dsh-remote/discussions) · [Issue](https://github.com/flymysql/dsh-remote/issues) · [English](https://github.com/flymysql/dsh-remote/blob/main/README.en.md)
 
-![dsh-remote —— 远程项目，完整上下文](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-overview.png)
+![选择远程目录并创建远程工作区](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png)
 
-在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中，把 SSH 主机变成日常开发工作区：管理多主机项目，浏览和编辑远程文件、递归搜索文件与内容、使用终端、查看 Git 差异；让 Agent 在所属远程工作区中读写文件、执行命令、构建和测试。多个工作区可独立并行。
+在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中，把 SSH 主机变成远程工作区：按机器管理连接与凭据，选择远程目录后，Agent 通过 21 个 `rw_*` 工具经 SSH/SFTP 读写文件、搜索、同步镜像和执行命令。每个工作区独立绑定主机，可同时在不同机器上工作；插件本身只提供连接、工作区、Agent 工具与宿主集成，不再内置文件编辑、搜索、Git 或终端工作台。
 
 ## 安装
 
@@ -31,50 +31,54 @@ dsh plugin --profile web add "github:anthony1x6000/dsh-remote-sub#main"
 ## 3 步开始
 
 1. **配置主机**：设置 → 远程工作区，编辑 SSH 配置或保存主机凭据；直接写在 `~/.ssh/config` 里的 Host 会出现在主机列表中，点该行的「…」菜单 →「编辑」即可保存成机器并填写登录密码（保存前后入口都是同一个「…」菜单）。打开设置页只读取本地配置，不会登录任何主机；需要检查某台主机时点击该行的「检测连接」（或在编辑表单中测试连接），每次点击只探测这一台。
-2. **创建工作区**：添加工作区 → 远程，选择主机与目录。每个工作区独立绑定主机，设置页不选目录或“当前远程机”。
-3. **开始开发**：打开工作区文件，文件打开即可编辑并显示语法高亮，在远端搜索、运行命令并与 Agent 协作。
+2. **创建远程工作区**：添加工作区 → 远程，选择主机与目录。确认后创建或复用本地镜像，并通过宿主打开工作区；每个工作区独立绑定主机，设置页不选目录或“当前远程机”。
+3. **让 Agent 工作**：在远程会话中让 Agent 使用 `rw_*` 读写文件、搜索、同步和执行命令。工具卡展示已应用的改动、实际退出码、编译诊断和路径；本地项目继续使用宿主原生工具。
 
 <img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="选择远程目录：固定路径与确认栏，目录列表占据弹窗主要区域" width="720"/>
 
 ## 本地工作区也能用
 
-打开普通本地项目后，点击 **工作区文件**，即可使用同一套文件树、高亮编辑、递归搜索、Git 差异与本地终端。无需配置 SSH；Agent 继续使用宿主原生文件和命令工具，多个本地、远程项目可并行工作。
+本地项目无需配置 SSH，也无需安装本插件才能使用文件浏览、编辑或终端：DSH 宿主自带的能力保持不变，Agent 继续使用原生的 `read` / `write` / `edit` / `bash` 等工具。插件只接管远程镜像会话的上下文与 `rw_*` 工具；本地会话不暴露远程工作区上下文，可与其他远程项目并行工作。
 
 ## 日常开发
 
 ### 搜索远端文件与内容
 
-文件、目录和内容递归搜索，无需先展开目录或同步镜像。默认界面只显示搜索范围与进度摘要；按需展开搜索选项、扫描详情，支持大小写、忽略项、停止与重试。点击结果进入目录或文件对应行。
+Agent 的 `rw_search` 通过 SSH 递归搜索远端文件名、目录名或内容，不需要先展开目录或同步镜像。可按大小写与忽略项过滤，有超时和条目上限；结果可定位到匹配行，达到上限或超时会明确返回部分结果。直接在宿主里快速查找文件时，远程会话的 `@` 补全也默认索引远端目录树。
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-search-results.png" alt="简洁远程搜索：名称搜索结果包含嵌套目录与文件" width="675"/>
+### 用 Agent 读写、构建和测试
 
-### 查看远端 Git 改动
+`rw_read_file`、`rw_write_file`、`rw_edit`、`rw_append`、`rw_exec` 与 `rw_remove` / `rw_move` 覆盖日常读写和构建。工具卡展示成功修改的已应用 diff、路径和增删行数，也展示命令的实际退出码、耗时和构建输出；编译诊断可点击，并通过会话绑定的远端在宿主原生文件预览中打开对应位置。写入前请用 `rw_read_file` / `rw_stat` 核验远端结果。
 
-分别查看工作区和已暂存 diff，筛选文件，点击改动行定位源码。浏览面板保持只读，不暂存、提交或推送。
+### 镜像与按需同步
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-git.png" alt="远端 Git 工作区与已暂存改动、文件列表和源码 diff" width="675"/>
+远程工作区在 `$DSH_HOME/remote-workspaces` 下对应一个本地镜像。文件访问直接走 SSH/SFTP，镜像由 `rw_sync` 拉取、`rw_push` 推回，或在设置中开启 `autoPush` 自动回写；两边都改过的文件会报冲突而不会被静默覆盖。同步有大小、文件数、深度和忽略规则上限，大文件可单独用 `rw_download` / `rw_upload`（仍受 `maxFileBytes` 约束），长任务可传 `async: true` 在后台运行。
 
-### 在远端运行终端
+### SSH 与主机管理
 
-终端进入当前会话的远程目录；像素鱼欢迎图后接真实 SSH shell。已保存凭据可自动应答，支持多终端并行。
+`native` 后端使用内置 ssh2 完成密码、私钥、agent 和 OTP 登录；`openssh` 后端调用本机 `ssh`，支持 GSSAPI/Kerberos、`ProxyCommand`、`PKCS11Provider` 等系统配置。`~/.ssh/config` 是连接字段的唯一来源：修改后立即生效，跳板机可多级串联，主机密钥按 `hostKeyMode` 校验。密码默认保存在本机加密凭据存储中，写不进去时按 `credentialFallback` 拒绝降级为明文。设置页只在点击「检测连接」时探测主机，打开页面不会自动登录。
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-terminal.png" alt="DSH 远程终端：像素鱼欢迎图与实际 SSH 命令输出" width="1000"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="远程主机设置：按需检测连接与耗时，管理主机配置，不选择当前工作区目录" width="1000"/>
+
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-ssh-editor.png" alt="内置 SSH 配置编辑器：读取、保存与外部修改冲突保护" width="1000"/>
+
+### 文件补全、远程项目指令与技能
+
+远程会话的 `@` 补全能列出远端目录树，无需先同步镜像；`fileReference*` 配置可调整条数、排除目录和遍历时间。远端工作区的 `.dsh/skills`、`.agents/skills` 与 SSH 用户 Home 下的用户级技能目录会进入 DSH 技能目录，技能正文按需经 SFTP 加载。`AGENTS.md` / `CLAUDE.md` 等指令文件会随工作区与文件访问注入会话上下文。开启 `auditLog` 时命令与文件操作会写入本机审计日志。
 
 ### 可选的 tailcat 传输
 
 机器可以不直接连 SSH 端口，而是通过 [tailcat](https://github.com/tailscale/tailcat) 拨号：它借助 Tailscale 的 WireGuard 数据面承载 SSH，不需要 Tailscale 控制面。在远端运行 `tailcat serve <ssh-port>`，然后在 设置 → 远程工作区 的机器里填入它的 `tc...` 地址（可选再填 tailcat 密钥或可执行文件路径）。该机器会自动切到系统 OpenSSH 后端，并用 `tailcat` 作为 `ProxyCommand`；凭据、主机密钥和 SFTP 都保持不变。tailcat 是需要自行安装的外部 CLI（请固定版本——它的接口不稳定），地址本身是凭据：请保密，并优先使用已保存的服务器密钥配合 `--allow`。
 
-### 与 Agent 一起修改和构建
+### 会话标记与宿主原生文件预览
 
-工具卡展示已应用改动、实际退出码和构建输出，编译诊断可跳转源码。编辑器保存会检测远端冲突、保留 CRLF，并保护保存期间继续输入的内容。
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-applied-diff.png" alt="Agent 远程编辑成功后的已应用 diff、路径与增删行数" width="485"/>
+侧栏的远程会话行首显示绿点，悬停可见 `user@host:port` 与远端路径，会话标题栏显示主机标签；判定只依据会话 cwd 是否位于远程镜像中。宿主自带的文件预览、工作区文件列表与 `file:line` 链接会按会话绑定读取远端内容（`workspaceFilesRemote: false` 可退回镜像读取），不需要插件自己的编辑器。
 
 ## 兼容与边界
 
 - 主要面向 **DSH Web 0.2.x**，并精确支持 **0.3.0-rc.1**、**0.3.0-rc.2** 和 **0.3.0-rc.3**。0.2.2 需要 **Node.js ≥24.9**。旧版宿主回退、Desktop 与 Agent diff 差异见[兼容说明](https://github.com/flymysql/dsh-remote/blob/main/docs/reference.zh.md#dsh-版本兼容性)。
 - 在精确的 **0.2.3-alpha.4**、**0.3.0-rc.1**、**0.3.0-rc.2** 和 **0.3.0-rc.3** 上，同一 SSH config 别名绑定的工作区可显式选择官方 SSH Environment / 执行主机；头部显示当前后端并可切回。默认仍是 dsh-remote，官方沙箱失败不会回退到插件 SSH。前置条件与限制见[共存说明](https://github.com/flymysql/dsh-remote/blob/main/docs/reference.zh.md#官方-ssh-environment-共存)。
-- 文件栏直接访问远端；镜像按需同步。草稿在当前页面内存，崩溃或强制退出仍可能丢失。
+- 文件读取与写入直接走 SSH/SFTP；本地镜像按需同步。插件不提供网页编辑器、搜索页、Git 差异页或远程终端；这些操作交给 Agent 工具、宿主原生预览或用户自己的 SSH 客户端。
 - Agent 使用配置的 SSH 身份执行命令，请只配置可信主机。
 - Tailscale SSH 的 `check` 模式是预期的登录步骤：`ssh` 要求额外验证时，`rw_connect` 和 SSH 工具会直接返回 `https://login.tailscale.com/a/...` 批准链接，而不是报超时。打开链接批准后重试即可；远程会话中的 Agent 也会被要求在遇到该提示时把链接交给你。
 

@@ -1,10 +1,10 @@
 {
   "about": {
-    "description": "SSH remote workspaces for DeepSeek Harness: parallel projects across hosts, remote file browsing and editing, recursive search, terminals, Git diffs, and workspace-bound Agent tools to edit, build and test remotely.",
+    "description": "SSH remote workspaces for DeepSeek Harness: host and credential management, remote folder selection, mirrors and workspace-bound Agent tools to read, edit, search, sync, build and test over SSH/SFTP.",
     "homepage": "https://flymysql.github.io/dsh-remote/"
   },
   "short": {
-    "en": "SSH remote workspaces for DSH with parallel projects across hosts, file browsing and editing, recursive search, terminals, Git diffs, and Agent tools to edit, build and test remotely.",
-    "zh-CN": "DSH 的 SSH 远程工作区：多主机项目并行、文件浏览与编辑、递归搜索、终端、Git 差异，以及 Agent 远程编辑、构建与测试。"
+    "en": "SSH remote workspaces for DSH: manage hosts and credentials, pick remote folders, and let workspace-bound Agent tools read, edit, search, sync, build and test over SSH/SFTP.",
+    "zh-CN": "DSH 的 SSH 远程工作区：管理主机与凭据、选择远程目录，让绑定工作区的 Agent 工具经 SSH/SFTP 读写、搜索、同步、构建与测试。"
   }
 }

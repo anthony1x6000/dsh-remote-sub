@@ -25,10 +25,10 @@ dsh plugin --profile web add dsh-remote
 ## 行为变化
 
 - 远程入口先帮助你查找最近项目和主机。取消打开会停止本次准备过程，不关闭其他会话共享连接。
-- 文件与终端以宿主标签页打开，避免默认分栏挤窄内容；分屏与全屏仍由宿主控制。
+- 插件只提供连接、目录选择与 Agent 工具，不内置编辑器、搜索页、Git 面板或终端工作台；文件内容通过宿主原生预览按会话绑定读取远端。
 - 命令结果区分成功、失败、停止、超时和后台执行。旧会话若没有可靠退出状态，显示“结果待确认”。
-- 编译诊断可以打开远程文件行。再次打开同一文件会读取远端最新内容；若已有未保存草稿，保留草稿并检查冲突。
-- 文件栏直接读写远端，本地镜像仍通过 `rw_sync` / `rw_push` 或显式启用 autoPush 更新。同步状态不代表持续一致。
+- 编译诊断可点击并通过宿主原生文件预览打开远程文件行；原生预览、工作区文件列表与链接按会话绑定读取远端内容。
+- 文件读写直接走 SSH/SFTP，本地镜像通过 `rw_sync` / `rw_push` 或显式启用 autoPush 更新。同步状态不代表持续一致。
 
 ## 出现问题时
 
@@ -36,4 +36,4 @@ dsh plugin --profile web add dsh-remote
 
 ## English
 
-Existing hosts, mirrors and workspace records are retained. Save edits before updating: unsaved drafts are page-memory only. Use the plugin manager in the same profile; DSH 0.2.2 requires Node.js ≥24.9. Files and terminals now use native tabs, command cards show actual outcomes, compiler diagnostics navigate to remote source, and reopening a file revalidates agent changes while preserving conflicting drafts. Local mirrors remain distinct from direct remote file access. For rollback, reinstall a known-good version in the same profile without deleting DSH_HOME. Report redacted versions, steps and execution mode through [SUPPORT](../SUPPORT.md).
+Existing hosts, mirrors and workspace records are retained. Use the plugin manager in the same profile; DSH 0.2.2 requires Node.js ≥24.9. The plugin provides connections, folder selection and Agent tools only — no bundled editor, search page, Git panel or terminal workbench. Native file previews, workspace listings and links read remote content through the session binding. Command cards show actual outcomes, compiler diagnostics open in the native preview, and file access goes directly over SSH/SFTP while local mirrors update through `rw_sync` / `rw_push` or explicit autoPush. For rollback, reinstall a known-good version in the same profile without deleting DSH_HOME. Report redacted versions, steps and execution mode through [SUPPORT](../SUPPORT.md).

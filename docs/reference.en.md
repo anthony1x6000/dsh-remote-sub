@@ -20,97 +20,62 @@ Tools, configuration, troubleshooting and contributor credits are retained here.
 
 Maintained by [@flymysql](https://github.com/flymysql) · [Homepage](https://flymysql.github.io/dsh-remote/) · [Blog](https://gitpull.cn) · [Discussions](https://github.com/flymysql/dsh-remote/discussions) · [Issues](https://github.com/flymysql/dsh-remote/issues) · [中文说明](https://github.com/flymysql/dsh-remote/blob/main/README.md)
 
-![dsh-remote — make any SSH machine a real DSH workspace](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/cover.png)
-
 **Remote-work assistant for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH).**
 
-Manage several SSH machines, then pick a **remote workspace** (or a **local** one) and let the agent operate right there without leaving the harness — listing files, reading code, running builds & commands over the remote host, and keeping that remote directory mirrored into a real local workspace object.
+Manage several SSH machines, pick a **remote workspace**, and let the agent use `rw_*` tools right there without leaving the harness — reading and writing remote files, searching, syncing mirrors, and running builds and commands over SSH. The plugin covers connections, credentials, folder selection, mirrors and host integrations; the web editor, search page, Git diff view and remote terminal workbench have been removed.
 
 The harness Web UI intentionally binds `127.0.0.1` (the CLI rejects `--host 0.0.0.0` for safety). This plugin goes the other way: **you connect out** to the machines you maintain, pick a workspace, and work in it through the normal DSH workspace + agent fs flows — no changes to `dsh-workspace` or the harness core.
 
 ## 1.0 workspace experience
 
-Search and reopen recent remote projects directly. The explorer keeps session context and files use native tabs. Agent command cards show actual exit codes, duration and compiler diagnostics; a diagnostic opens the remote file at the reported line. Files support search, wrapping, Markdown preview and save shortcuts. Reopening a file revalidates changes made by the agent.
+A remote session injects the plugin's `rw_*` tools into model context and lets native host file previews, workspace file listings, `file:line` links and session marks read content through the session-bound remote. Agent tool cards show actual exit codes, duration, build output, clickable compiler diagnostics and applied diffs for successful edits. The plugin no longer provides a web editor, file tree pane, search page, Git panel, browser download button or remote terminal.
 
-Unsaved drafts remain in page memory, with an unload warning; browser crashes or forced termination can still lose them. The file pane accesses the remote host directly. Mirrors update through `rw_sync` / `rw_push`, or explicitly enabled autoPush. A completed sync describes that operation, not continuous equality.
+The local mirror lives under `$DSH_HOME/remote-workspaces` and updates on demand through `rw_sync` / `rw_push`, or explicitly enabled autoPush; a completed sync describes that operation, not continuous equality. Local projects keep using the DSH host's own editor and terminal; the plugin only takes over remote mirror sessions.
 
-The new interface primarily targets DSH Web 0.2.x; DSH 0.2.2 requires Node.js ≥24.9. Older hosts use the available fallback interfaces. The plugin does not host extensions. The Git panel is read-only. Confirm write operations in the remote workspace tools.
+The primary target is DSH Web 0.2.x; DSH 0.2.2 requires Node.js ≥24.9. Older hosts use the available fallback interfaces and the plugin does not host extensions.
 
 
 ---
 
 ## Screen previews
 
-**Agent diagnostics and remote source navigation** — inspect actual exit codes and open the reported remote file line:
+**Remote workspace picker** — choose a host and remote folder, then create or reuse the local mirror:
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-agent.png" alt="Remote compiler diagnostics, exit code and source navigation" width="1000"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="Remote folder picker with fixed path and confirmation controls and a large directory list" width="720"/>
 
-**File viewing and search** — line numbers, syntax highlighting, match navigation and wrapping:
+**Host settings** — on-demand connectivity checks and durations, with host configuration separate from workspace creation:
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-file.png" alt="Remote file search, match count, wrapping and highlighting" width="620"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="Remote host settings with on-demand connection checks and durations, managing host configuration without choosing a workspace folder" width="1000"/>
 
-**Native remote terminal** — explicitly launch remote ssh in the current session's remote directory:
+**SSH configuration editor** — read, edit and save SSH configuration in page, with external-change conflict protection:
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-terminal.png" alt="Actual keyboard input and command output in the DSH remote terminal" width="1000"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-ssh-editor.png" alt="In-app SSH configuration editor with read, save and external-change conflict protection" width="1000"/>
 
 ## Features
 
-![1.0 capabilities: recent projects, files, agent results, remote terminals, mirror sync and recovery](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/features.png)
-
-The image above is the overview. What follows is only what the image does not make obvious.
-
 ### Daily development workflow
 
-Agent diff compatibility: the DSH 0.2.0-rc.2 PTC host does not persist `presentationMeta`; successful edits retain replacement snippets without a complete applied-diff label. Native calls on 0.2.0 and native/PTC calls on 0.2.1/0.2.2 support the complete diff.
-
-- **Keep files with their session**: the native explorer reads the directory on that session's remote host. Open files in tabs with highlighting, in-file search, line navigation, editing and saving, without first syncing the project into its local mirror.
-- **Download to this computer**: a row button in the file tree, the context menu and the file tab toolbar save a file on the machine running the browser (`GET /dsh-remote/download`, streamed in 1 MiB chunks and capped by `maxFileBytes`). "Download to local mirror" still writes on the DSH host; downloads from a local workspace stay fenced to that session's root.
-- **Search the remote project recursively**: search file and directory names, files only, directories only, or file contents. Preparation appears immediately; the default view keeps a compact status, result count and scan summary with stop and retry controls. Expand scan details for directory/file counts, elapsed time and skipped items. Results reveal directories or open a content match at its line. Dependencies, build folders and configured ignores are skipped by default; expand search options to include ignored directories or enable case sensitivity when needed. Limits produce an explicit partial-result status.
-- **Multiple checkouts and a commit graph (#353)**: switch among the root repository, all of its worktrees and independent clones below the workspace root. Working/staged diffs and the graph follow the selected checkout, with common-dir identifying a shared object database. Lanes are computed from git parents and merge edges are drawn read-only, without requiring a mirrored `.git` or changing commits/the index.
-- **Protect edits while saving**: a content revision/hash detects external changes, including changes with an unchanged timestamp, while conflicts retain the draft. Saving preserves CRLF line endings. Older responses cannot discard newer input when typing continues during a save or the file/session changes. Writes use a neighboring temporary file and recheck the baseline before replacement; this is optimistic conflict detection, not a cross-process file lock.
-- **Review what the agent changed**: successful remote writes, edits and appends show an applied diff, added/deleted line counts and the file path in their tool cards. Large files, binary files and unavailable baselines explain preview limits. Command cards retain actual exit codes, build output and clickable compiler diagnostics.
-- **Review remote edits by turn (#403)** On DSH 0.3.0-rc.3, expand the summary at the end of a turn to review successful writes, edits and appends. Select a filename to open the remote file in that session. Each path counts once. Line counts sum the individual edits and are marked incomplete when a diff is unavailable. Individual tool cards remain available on older hosts.
-
-DSH 0.2.0-rc.2 does not persist presentation metadata for PTC subcalls, so edit cards show requested replacement snippets without claiming an applied diff; verified 0.2.0 native calls and 0.2.1-rc.5 / 0.2.2-rc.1 native and PTC calls support the full change display.
-- **Room to browse and a quieter terminal**: the folder list fills the picker, with fixed path and action bars and keyboard entry, back and cancel controls; a 640px-tall viewport displays eight directory rows. A small DSH pixel fish replaces repeated connection details before the real SSH shell starts.
-
-**Remote search progress** — traverse folders that have never been expanded in the explorer, with actual scan counts:
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-search-progress.png" alt="Recursive remote search showing scanned directories, files, elapsed time and stop control" width="675"/>
-
-**Search results** — distinguish files and directories and open their remote locations:
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-search-results.png" alt="Remote recursive name search results containing a nested directory and file" width="675"/>
-
-**Remote Git** — inspect working-tree and staged changes and navigate from a diff to source:
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-git.png" alt="Read-only remote Git changes and working-tree diff" width="675"/>
-
-**Workspace folder picker** — the list uses the dialog's main area; confirm a path before creating the workspace:
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="Remote folder picker with fixed controls and eight visible directory rows in a compact viewport" width="720"/>
-
-**Settings** — independent host connectivity checks and connection-test duration, with host configuration separate from workspace creation:
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="Remote host settings with independent connectivity checks, duration and host configuration; no global active host or folder picker" width="1000"/>
-
-The rest:
-
 - **21 model tools** (listed so they can be copied or searched): `rw_environment`, `rw_info`, `rw_connect`, `rw_machines`, `rw_pick_workspace`, `rw_list_dir`, `rw_stat`, `rw_read_file`, `rw_write_file`, `rw_edit`, `rw_append`, `rw_mkdir`, `rw_remove`, `rw_move`, `rw_exec`, `rw_search`, `rw_download`, `rw_upload`, `rw_sync`, `rw_push`, `rw_disconnect`.
+- **Session-scoped remote context**: `rw_*` remote context is injected only when the session cwd sits inside a remote mirror. Local sessions are untouched and keep native host tools and editors. `localTools` controls which configuration tools local sessions see.
+- **Search and reading**: `rw_search` searches remote names or contents over SSH with timeout, scan-count, ignored-directory and partial-result reporting. `rw_read_file` / `rw_list_dir` / `rw_stat` read the remote directly; native host file previews, workspace listings and `file:line` links also read through the session binding.
+- **Agent changes and diagnostics**: successful `rw_write_file` / `rw_edit` / `rw_append` calls show an applied diff, added/deleted line counts and the path in tool cards; large files, binary files or missing baselines explain preview limits. Command cards show actual exit codes, duration, build output and clickable compiler diagnostics, which open the remote location in the host's native file preview. DSH 0.2.0-rc.2 PTC subcalls do not persist `presentationMeta`, so edit cards show requested replacement snippets without claiming a complete applied diff; 0.2.0 native calls and 0.2.1-rc.5 / 0.2.2-rc.1 native and PTC calls support the full display.
+- **Mirrors and sync**: `rw_sync` pulls the remote tree into the local mirror under `$DSH_HOME/remote-workspaces`, and `rw_push` uploads it; files changed on both sides are reported as conflicts and never silently overwritten. `rw_download` / `rw_upload` move single files within `maxFileBytes`, and `autoPush` can write mirror edits back automatically. Long tasks accept `async: true`.
 - **Tell local and remote Sessions apart in the sidebar** (`0.8.43+`) — a remote Session row carries a **green dot** and its hover card names `user@host:port` plus the remote path; opening it also shows a host chip in the conversation header (a local Session shows neither). A Session counts as remote only when its cwd sits inside a `$DSH_HOME/remote-workspaces/…` mirror, so a machine that is merely saved never labels a local Session.
-- **A terminal in a remote Session opens on the remote host out of the box** (`0.8.75+`) — the shell menu's **remote ssh** entry routes by cwd (a mirror cwd → ssh into the remote workspace; anything else → transparent local-shell fallback), and it is the **default shell** whenever neither the host nor you picked one. Saved passwords are answered through the local credential bridge (`0.8.81+`, including OS-keychain ones) — no more `password:` prompt every time a terminal opens.
-- **Remote file previews have line numbers and syntax highlighting** (`0.8.86+`) — code files render through the host's own Shiki engine, and chat links carrying `file:line` (or `#L<n>`) land on that line with a flash.
+- **Native host file previews** — native file previews, workspace listings and `file:line` / `#L` links read content from the session-bound remote without a prior mirror sync; `workspaceFilesRemote: false` falls back to the mirror. The plugin no longer ships its own file tree or editor UI.
 - **Remote project skills need no prior sync** (issue #120) — `.dsh/skills` and `.agents/skills` on a remote workspace appear in the DSH skill catalog, including directory bundles and top-level Markdown files; full bodies load over SFTP on demand, and the remote candidate wins a same-named stale mirror copy. Resolve adjacent resources with `rw_list_dir` / `rw_read_file`. Writes, pushes and autoPush invalidate the catalog immediately; background/external edits are covered by a five-minute **invalidate-only** timer that performs no SFTP traffic of its own. Ordinary local Sessions keep the host's original skill discovery.
-- **The audit log opens locally** — preview recent entries in the panel, or use 「打开日志文件」/「在文件夹中显示」 to open the log with a local program (the log lives on the DSH host, so a browser cannot open it).
+- **Remote instruction injection** — workspace scans and `rw_*` file touches inject remote `AGENTS.md` / `CLAUDE.md` (including nested directories) per session, with content deduplication and a size budget; offline machines degrade silently without blocking tools.
+- **Audit log** — preview recent entries in settings, or use 「打开日志文件」/「在文件夹中显示」 to open the log with a local program; the log lives on the DSH host.
 - **Cross-platform remotes** — all file access is SFTP-protocol-level (no POSIX shell), so Linux/macOS/Windows remotes all work.
 - **Windows remotes** — the platform is auto-detected and commands go through `bash -s` over stdin, so quoting and backslash escaping are never an issue (`config.shell` can pin a path or `native` disables wrapping); `C:\Users\dev` and `/c/Users/dev` are both accepted.
 - **Async long tasks** — `rw_sync`/`rw_push` with `async: true` return a `taskId` with progress/result/cancel.
 - **Data lives under the harness home** — machines and mirrors follow `$DSH_HOME`; pre-0.6 data migrates automatically on first run.
+- **SSH transport and credentials** — the `native` backend uses built-in ssh2; the `openssh` backend drives the local `ssh` for GSSAPI/Kerberos, `ProxyCommand` and similar system configuration. Jump hosts chain across multiple hops, `hostKeyMode` controls host-key checks, and passwords stay in the local encrypted store with `credentialFallback` refusing plaintext downgrade on failure.
+- **tailcat transport** — setting `tailcatAddress` dials through the `tailcat` CLI as a `ProxyCommand`, leaving SSH/SFTP and authentication unchanged.
 - **No `dsh-workspace` core changes** — everything ships as a normal plugin.
 
 ## 1.0.1 upgrade fixes
 
-Stale settings styles are replaced during a client upgrade. SSH configuration opens in an in-app editor with save and external-change protection. The native workspace-files action opens the remote tree, including files not present in the local mirror. DSH 0.2.1-rc.5 is explicitly supported alongside the 0.2.0 and 0.2.2 acceptance hosts.
+Stale settings styles are replaced during a client upgrade. The in-app SSH configuration editor supports saving, shortcuts and external-change conflict protection. Native previews in remote sessions read remote content through the session binding. DSH 0.2.1-rc.5 through 0.3.0-rc.3 are explicitly supported.
 
 Automatic mode starts checking immediately when enabled, checks every 30 minutes by default, retries failures and displays progress/errors in Preferences. An already installed disk update also triggers a loader reload. After a CLI installation, restart DSH Web and refresh the browser if the running process still serves the previous version.
 
@@ -134,17 +99,16 @@ Execution remains on the existing `rw_*` / dsh-remote path by default; workspace
 2. Create the dsh-remote mirror through **that same alias**, open a session in it, then click **Use official SSH** in the session header or call `rw_environment(action="official")`. The plugin validates the alias, official handle and canonical directory before recording through `ctx.toolExecHosts.set()` (falling back to `ctx.toolEnvironments` on older lines). Literal connections, mismatched directories, Windows and other connection types keep the existing path.
 3. Use built-in `read` / `write` / `edit` / `grep` / `glob` / `bash` for source, builds and runs. Legacy `rw_*` entries are hidden from native schemas, the PTC SDK and dispatch, leaving only the independent `rw_environment` status/switch entry so plugin SSH cannot bypass official permissions. The header identifies the active backend; **Return to dsh-remote** switches back explicitly.
 
-The file tree, editor, Git diff and terminal keep their workspace binding; only Agent tool execution changes. The remote needs a POSIX shell, supported Node (`^24.22.3 || >=26.13.1`) and a trusted or pinned host key. Restricted shell commands also need an official sandbox runner (normally bubblewrap on Linux); if it is missing, the official error is preserved rather than falling back to plugin SSH. Verification covers the three host versions listed above with matching SSH config aliases.
+Only Agent tool execution changes; native host file previews, workspace listings and file links still read the remote through the session binding. The remote needs a POSIX shell, supported Node (`^24.22.3 || >=26.13.1`) and a trusted or pinned host key. Restricted shell commands also need an official sandbox runner (normally bubblewrap on Linux); if it is missing, the official error is preserved rather than falling back to plugin SSH. Verification covers the three host versions listed above with matching SSH config aliases.
 
 ### Official Desktop compatibility (experimental)
 
 A compatibility path for the [official DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness), tested against the `0.1.5-rc.2` Host transport; it does not replace the harness core or require a listening Web server:
 
 - SSH settings and the directory picker use `/api/dsh-remote/*` over the Desktop's `dsh-app:` carrier (registered on `ctx.connection.fetch`).
-- A native Remote Files entry uses `sidebarRightTabs`, giving remote files session-scoped resource addresses instead of sending remote paths to the local Files viewer.
-- `dsh-better-sidebar` is not bundled; official Desktop uses the native right sidebar.
+- The plugin no longer registers its own right sidebar or file tabs; native host previews and session-bound reads cover remote content.
 
-Verified: host startup, IPC requests, real SSH read-only connect/list/read, and per-session routing (sidebar `/ls` `/read` `/write` `/fs` with `sessionId`). The native file-tab GUI, failed/cancelled dialogs and non-macOS hosts remain experimental. The Desktop installer may need an explicit policy for the optional `ssh2` / `cpu-features` build scripts.
+Verified: host startup, IPC requests, real SSH read-only connect/list/read, and multi-machine routing with `sessionId`. Full interaction and non-macOS hosts remain experimental on Desktop. The Desktop installer may need an explicit policy for the optional `ssh2` / `cpu-features` build scripts.
 
 ### Published Web bundle
 
@@ -152,7 +116,7 @@ Verified: host startup, IPC requests, real SSH read-only connect/list/read, and 
 dsh plugin add dsh-remote
 ```
 
-Since **v0.8.18** it installs and mounts only itself; the Web sidebar ([dsh-better-sidebar](https://www.npmjs.com/package/dsh-better-sidebar)) is optional. DSH Web hosts with the native sidebar already have a remote file explorer/editor; better-sidebar is an optional alternative.
+The plugin installs and mounts only itself; it no longer bundles a file tree, editor or terminal workbench. Native DSH Web file previews and workspace listings can read remote content through the session binding; [dsh-better-sidebar](https://www.npmjs.com/package/dsh-better-sidebar) is no longer required.
 
 > **Upgrading from 0.7.2–0.8.17:** the embedded sidebar goes away; any old profile override for `id: dsh-remote-sidebar` can be removed.
 
@@ -161,7 +125,7 @@ Since **v0.8.18** it installs and mounts only itself; the Web sidebar ([dsh-bett
 ## Quick start
 
 1. **Configure hosts** — Settings → Remote workspaces lists SSH config entries and saved hosts. Opening the page, refreshing the list and registry polling only read local configuration and never log in over SSH. To check a host, click **Test connection** on its row: each click runs one connection test for that host and shows its duration. Checks do not select a host, open a folder or change any workspace. Add Host blocks with **Edit SSH config**, then **Refresh**. Saved hosts provide credential and connection editing through their actions menu.
-2. **Create a remote workspace** — use the sidebar Add workspace flow, choose a host and remote folder, or reopen a recent project. Confirmation creates or reuses the local mirror and opens it through the host. Each workspace binds its own host, so multiple remote hosts work in parallel; settings have no global active-host selector. Local projects use the system folder chooser or built-in browser.
+2. **Create a remote workspace** — use the sidebar Add workspace flow, choose a host and remote folder, or reopen a recent project. Confirmation creates or reuses the local mirror and opens it through the host. Each workspace binds its own host, so multiple remote hosts work in parallel; settings have no global active-host selector. Local projects keep using the host's native flow, editor and terminal.
 3. **Work with the agent** — treat it like any workspace: `rw_read_file` / `rw_write_file` / `rw_edit` / `rw_exec` / `rw_search` / `rw_sync` / `rw_push` (full list above).
 
 > **Remote context is session-scoped:** the "Remote workspace" system-prompt section appears only when the current session's workspace is a remote mirror; local sessions are unaffected and the model will not call `rw_*` on its own.
@@ -208,7 +172,7 @@ npx --yes @deepseek-ai/dsh plugin --profile web add /path/to/dsh-remote
 npx --yes @deepseek-ai/dsh plugin --profile web remove dsh-remote   # back to release
 ```
 
-After a successful start, `Settings → 远程工作区` appears and the "Add workspace" flow gains the 本机 / 远程 tabs (screenshots above).
+After a successful start, `Settings → 远程工作区` appears and the "Add workspace" flow offers the remote project picker (screenshots above).
 
 ## Development (sandbox, not product)
 
@@ -272,22 +236,16 @@ Deploying to a product profile is a separate, explicit action (`./sync.sh`) for 
 | `persistentPowerShell` | bool | `false` | keep one PowerShell runspace alive on Windows remotes (issue #352): cwd, environment variables and loaded modules persist across `rw_exec`, results use Base64 frames, and timeout/cancel/close reaps the worker. Requires remote `pwsh`; `false` keeps the existing Git Bash/native path |
 | `remoteSandbox` | string | `inherit` | which sandbox semantics remote operations follow (0.8.54+): `inherit` reads the mode the local `ctx.sandboxPolicy` resolved (read-only refuses remote writes/commands, workspace-write fences remote writes to the workspace root, danger-full-access allows everything); `off` disables the fence (legacy behaviour); an explicit mode name is also accepted. **This is containment, not a security boundary** — deploy hard boundaries on the remote side |
 | `credentialFallback` | string | `refuse` | what to do when the OS secure store refuses a password (0.8.54+): `refuse` saves no password (the machine is still saved, the UI reports why, and nothing is written to machines.json in plaintext); `plain` restores the legacy plaintext fallback (with a warning). Turning encryption off explicitly (`backend: plain`) is unaffected |
+| `workspaceFilesRemote` | bool | `true` | serve host-native `workspaceFiles` requests (file previews, byte windows, workspace listings) from the session-bound remote instead of the local mirror (issue #194); `false` restores the host's mirror reads |
 
-> The authoritative list is the `Config` schema in `lib/index.js`; this table mirrors it.
+> The authoritative list is the `Config` schema in `lib/main.js`; this table mirrors it.
 
 ## FAQ / troubleshooting
 
 Quick answers first — the long root-cause stories moved to [docs/troubleshooting.en.md](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/troubleshooting.en.md):
 
-- **The sidebar Files panel may show a LOCAL directory** — the panel better-sidebar hosts still
-  reads the mirror working copy (until the upstream data-source API, upstream #1247); the core
-  file previews and workspace listings already read the remote (`workspaceFilesRemote: false`
-  restores mirror behavior), and the live remote tree lives in the Remote Files tab (auto-opens
-  on remote Sessions since 0.8.82).
-- **Does the remote terminal still ask for the password?** — no: saved passwords are answered through
-  the local credential bridge (0.8.81+); OTP codes excepted.
-- **A terminal in a remote Session opens on the remote host** — the shell menu's remote ssh is the
-  default shell (0.8.75+; `remoteTerminalDefault: false` opts out).
+- **Does the native file preview show the local mirror?** — not by default: `workspaceFilesRemote` serves host requests from the session-bound remote; set it to `false` to fall back to the mirror. The plugin no longer provides its own file tree, editor, search page, Git panel or terminal.
+- **Where can I inspect the Agent's remote changes?** — `rw_write_file` / `rw_edit` / `rw_append` tool cards show applied diffs and added/deleted line counts; command cards show exit codes, output and clickable compiler diagnostics. There is no separate end-of-turn summary page.
 - **Host key changed** — `/remote forget-key` (or Settings → machine → trust again).
 - **Authentication failed** — check username/password/key path; encrypted keys need the passphrase;
   OTP needs keyboard-interactive.
