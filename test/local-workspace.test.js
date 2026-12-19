@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
+import { execFileSync } from 'node:child_process'
 import { createHost } from './harness/plugin-host.js'
 import { createLocalWorkspacePool, sameLocalPath } from '../lib/local-workspace.js'
 
