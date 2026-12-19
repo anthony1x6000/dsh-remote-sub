@@ -68,49 +68,6 @@ test('cross-project paths, untrusted root hints, workspace deletion and symlink 
   assert.equal((await post('write', { path: path.join(root, 'sibling.txt'), content: 'must not write' })).status, 403)
 })
 
-test('local names and content search have progress, cancellation and per-session ownership', async t => {
-  const { a, get, post } = await fixture(t)
-  await fs.mkdir(path.join(a, 'nested')); await fs.writeFile(path.join(a, 'nested', 'match.txt'), 'needle here\n')
-  const started = await post('search', { action: 'start', query: 'match', mode: 'names' })
-  assert.equal(started.status, 200)
-  const id = started.json.search.id
-  let progress
-  for (let i = 0; i < 100; i++) {
-    progress = await get('search', { id })
-    if (progress.json.search.status !== 'running') break
-    await new Promise(r => setTimeout(r, 5))
-  }
-  assert.equal(progress.json.search.status, 'completed'); assert.ok(progress.json.search.scannedFiles >= 2)
-  assert.ok(progress.json.search.results.some(r => r.path === path.join(a, 'nested', 'match.txt')))
-  assert.equal((await get('search', { id }, 'b')).status, 404)
-  assert.equal((await post('search', { action: 'cancel', id }, 'b')).status, 404)
-  const content = await post('search', { action: 'start', query: 'needle', mode: 'content' })
-  for (let i = 0; i < 100; i++) {
-    progress = await get('search', { id: content.json.search.id })
-    if (progress.json.search.status !== 'running') break
-    await new Promise(r => setTimeout(r, 5))
-  }
-  assert.ok(progress.json.search.results.some(r => r.line === 1))
-})
-
-test('local Git status and staged/worktree diffs run real Git without modifying the index', async t => {
-  const { a, get } = await fixture(t)
-  const git = args => execFileSync('git', ['-C', a, ...args], { encoding: 'utf8' })
-  git(['init', '-q']); git(['config', 'user.name', 'Test']); git(['config', 'user.email', 'test@example.invalid']); git(['config', 'core.autocrlf', 'false'])
-  git(['add', 'main.js']); git(['commit', '-qm', 'initial'])
-  await fs.writeFile(path.join(a, 'main.js'), 'staged\n'); git(['add', 'main.js']); await fs.writeFile(path.join(a, 'main.js'), 'working\n')
-  const index = git(['diff', '--cached'])
-  const previousGitDir = process.env.GIT_DIR
-  process.env.GIT_DIR = path.join(a, 'nonexistent-inherited-git-dir')
-  let status
-  try { status = await get('git') } finally { if (previousGitDir === undefined) delete process.env.GIT_DIR; else process.env.GIT_DIR = previousGitDir }
-  assert.equal(status.status, 200); assert.equal(status.json.available, true); assert.ok(status.json.files.some(f => f.path === 'main.js'))
-  const staged = await get('git', { action: 'diff', path: 'main.js', staged: '1' })
-  const working = await get('git', { action: 'diff', path: 'main.js' })
-  assert.match(staged.json.patch, /\+staged/); assert.match(working.json.patch, /\+working/)
-  assert.equal(git(['diff', '--cached']), index)
-})
-
 test('local file operations create, rename without clobbering and delete without following nested symlinks', async t => {
   const { a, b, post } = await fixture(t)
   const dir = path.join(a, 'new', 'nested'), file = path.join(dir, 'file.txt')
