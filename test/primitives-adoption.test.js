@@ -262,15 +262,8 @@ test('a dismissed confirm issues NO mutation', async () => {
 })
 
 // ── structural pins for the declarative adoptions ───────────────────────────
-// The context menu and clipboard paths are data-thin wrappers; their behavior
-// is pinned by explorer tests. What must not rot is the WIRING shape.
-
-test('the context menu prefers the host Menu primitive with a body portal', () => {
-  assert.match(src, /HostMenu = \(Primitives && typeof Primitives\.Menu === 'function'\)/)
-  assert.match(src, /portal:\s*true/)
-  // Fallback imperative menu must be skipped when the primitive exists.
-  assert.match(src, /if \(!menu \|\| HostMenu\) return/)
-})
+// The clipboard path is a data-thin wrapper; its behavior is pinned by the
+// picker/settings tests. What must not rot is the WIRING shape.
 
 test('the clipboard goes through the host writeClipboard when present', () => {
   assert.match(src, /writeClipboardFn = \(Primitives && typeof Primitives\.writeClipboard === 'function'\)/)
@@ -287,15 +280,6 @@ test('no native confirm remains anywhere in the client bundle', () => {
 // delivering a bare BOOLEAN; SegmentedTabs takes {items:[{value,label}], value,
 // onChange(value)}; FileTypeIcon takes {kind}|{path} + size.
 
-test('settings toggles adopt the host Switch; each test id exists on BOTH paths', () => {
-  assert.match(src, /HostSwitch = \(Primitives && typeof Primitives\.Switch === 'function'\)/)
-  // The host Switch swallows unknown props (no data-testid forwarding), so
-  // each stable id appears twice: on the fallback <input>, and on the wrapper
-  // span that carries it whenever the Switch renders.
-  const ids = src.match(/'data-testid': 'explorer-auto-open'/g) || []
-  assert.equal(ids.length, 2, `want 2 id sites (fallback + adopted), got ${ids.length}`)
-})
-
 test('the dir picker adopts host SegmentedTabs for its 本机/远程 switch', () => {
   assert.match(src, /HostSegmentedTabs = \(Primitives && typeof Primitives\.SegmentedTabs === 'function'\)/)
   assert.match(src, /React\.createElement\(HostSegmentedTabs, \{/)
@@ -303,7 +287,7 @@ test('the dir picker adopts host SegmentedTabs for its 本机/远程 switch', ()
   assert.match(src, /onChange: switchTab/)
 })
 
-test('explorer and picker rows adopt the host FileTypeIcon', () => {
+test('picker rows adopt the host FileTypeIcon', () => {
   assert.match(src, /HostFileTypeIcon = \(Primitives && typeof Primitives\.FileTypeIcon === 'function'\)/)
   assert.match(src, /kind: 'folder'/, 'directories take the folder kind')
   // Files derive their glyph from the entry name; unknown extensions degrade

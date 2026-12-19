@@ -2,11 +2,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
-import { readFileSync } from 'node:fs'
 import { createFsRoutes } from '../lib/routes-fs.js'
 import { MemFs, makeSftp, seed } from './helpers.js'
 
-const src = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
 
 function sendJson(res, status, body) {
   res.statusCode = status
@@ -49,20 +47,6 @@ function routesFor(sftp, binding) {
   })
   return Object.fromEntries(list.map((r) => [r.path, r]))
 }
-
-test('native resource addresses are session-scoped', () => {
-  assert.match(src, /dsh-resource:\/\/dsh-remote\/' \+ encodeURIComponent\(sessionId\)/)
-  const saveCall = src.split('\n').find(line => line.includes("apiRaw('POST', '/dsh-remote/write'"))
-  assert.ok(saveCall, 'native editor must save through the remote file route')
-  assert.match(saveCall, /fileBody\(\{.*\}\)/, 'save must keep its originating session through fileBody')
-  assert.match(src, /const result = withSessionBody\(body, fileSessionId\)/)
-  assert.match(saveCall, /expectedRevision:/, 'save must send the captured raw-byte revision')
-  assert.match(saveCall, /draftRecord\.baseRevision/, 'unsaved drafts retain their own baseline revision')
-  assert.match(src, /expectedMtime: draftRecord \? draftRecord.baseMtime : data && data.mtime/)
-  assert.match(src, /withSessionQuery\('\/dsh-remote\/ls\?path='/)
-  assert.match(src, /withSessionQuery\('\/dsh-remote\/status'/)
-  assert.match(src, /scope: \{ sessionId: props\.sessionId \}/)
-})
 
 test('sidebar write 409 on mtime mismatch, then save after re-read (Desktop edit path)', async () => {
   const fs = new MemFs()

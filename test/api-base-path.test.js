@@ -32,7 +32,8 @@ function loadClient(baseURI, protocol = 'https:') {
   const React = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
-    useEffect: () => {},
+    useEffect: (fn) => { fn() },
+    useRef: (value) => ({ current: value }),
   }
   const timers = fakeTimers()
   vm.runInNewContext(source, {
@@ -66,12 +67,13 @@ function loadClient(baseURI, protocol = 'https:') {
 }
 
 /**
- * Minimal client host: the bundle needs `slots` and `locale`, and the
- * remote explorer's first API call is triggered by a betterSidebar session.
+ * Minimal client host: the bundle needs `slots` and `locale`. Rendering the
+ * execution chip triggers the bundle's first API request.
  */
 function makeHost() {
   const services = new Map()
   const watchers = new Set()
+  const components = new Map()
   const ctx = {
     get: (name) => services.get(name),
     effect(fn) { const cleanup = fn(); return typeof cleanup === 'function' ? cleanup : () => {} },
@@ -92,14 +94,18 @@ function makeHost() {
     logger: { warn() {}, info() {}, debug() {} },
   }
   services.set('slots', {
-    inject: (names, cb) => ctx.inject(names, cb),
-    register: () => () => {},
+    inject: (names, cb) => cb(),
+    register: (decl, comp) => {
+      components.set(decl && decl.id, comp)
+      return () => {}
+    },
     get: () => [],
   })
   services.set('locale', { register: () => {}, bind: () => (key) => key })
   return {
     ctx,
     services,
+    components,
     set(name, value) {
       services.set(name, value)
       for (const watcher of watchers) {
@@ -112,57 +118,44 @@ function makeHost() {
   }
 }
 
-/** A betterSidebar double whose session event starts the remote explorer. */
-function betterSidebar() {
-  const subscribers = new Set()
-  let sessionId = ''
-  return {
-    registerTab: () => () => {},
-    getSnapshot: () => ({ sessionId }),
-    subscribeState(callback) { subscribers.add(callback); return () => subscribers.delete(callback) },
-    emit(id) { sessionId = id; for (const callback of subscribers) callback(id) },
-    openTab() {},
-  }
-}
-
 /** Drive the bundle's first API call and return the URL it requested. */
 async function requestUrl(baseURI, protocol = 'https:') {
   const { plugin, requests } = loadClient(baseURI, protocol)
   const host = makeHost()
   plugin.apply(host.ctx)
-  const bs = betterSidebar()
-  host.set('betterSidebar', bs)
-  bs.emit('test-session')
+  const chip = host.components.get('dsh-remote-execution-chip')
+  assert.equal(typeof chip, 'function', 'the execution chip registers into the header utilities seat')
+  chip({ sessionId: 'test-session' })
   await new Promise((resolve) => setImmediate(resolve))
   assert.ok(requests.length > 0, 'the bundle must issue its first API request')
   return requests[0].url
 }
 
 test('a plain root mount keeps the root-absolute route', async () => {
-  assert.equal(await requestUrl('http://127.0.0.1:13080/'), '/dsh-remote/explorer-auto-open')
+  assert.equal(await requestUrl('http://127.0.0.1:13080/'), '/dsh-remote/environment?sessionId=test-session')
 })
 
 test('a path-prefixed mount keeps the request inside the mount', async () => {
   // The fnOS console mount: the harness lives under /app/<app>/dsh/.
   const url = await requestUrl('https://nas:5667/app/Harness/dsh/')
-  assert.equal(url, '/app/Harness/dsh/dsh-remote/explorer-auto-open')
+  assert.equal(url, '/app/Harness/dsh/dsh-remote/environment?sessionId=test-session')
   assert.ok(url.startsWith('/app/Harness/dsh/'), 'the request must not escape the mount')
 })
 
 test('a path-prefixed mount behind a reverse proxy resolves the same way', async () => {
   assert.equal(
     await requestUrl('https://example.com/ui/dsh/'),
-    '/ui/dsh/dsh-remote/explorer-auto-open',
+    '/ui/dsh/dsh-remote/environment?sessionId=test-session',
   )
 })
 
 test('the Electron carrier keeps its fixed /api root', async () => {
   assert.equal(
     await requestUrl('dsh-app://host/index.html', 'dsh-app:'),
-    '/api/dsh-remote/explorer-auto-open',
+    '/api/dsh-remote/environment?sessionId=test-session',
   )
 })
 
 test('a page without a usable base falls back to the root-absolute route', async () => {
-  assert.equal(await requestUrl(''), '/dsh-remote/explorer-auto-open')
+  assert.equal(await requestUrl(''), '/dsh-remote/environment?sessionId=test-session')
 })

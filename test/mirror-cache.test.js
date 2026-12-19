@@ -23,7 +23,7 @@ function makeMirrorHarness(apiImpl) {
   const timers = [], picked = []
   const body = section('    const MIRRORS = { list: [], loaded: false, known: false, error: \'\' }', '    // Server identity colors')
     + section('      const commitPath = (p, selectedMachineId = machineId) => {', '      const acceptBrowserPick = (p) => {')
-    + section('    function localWorkspaceSession(sessionId) {', '    function workspaceText')
+    + section('    function localWorkspaceSession(sessionId) {', '    // ── which sessions are remote')
     + '\nreturn { MIRRORS, ensureMirrors, refreshMirrors, mirrorForCwd, sameMirrorDir, commitPath, localWorkspaceSession, getMirrorLoad: () => mirrorLoad }'
   const factory = new Function(
     'api', 'machineId', 'busy', 'setPopOpen', 'killSuggestions', 'runPickerOperation',

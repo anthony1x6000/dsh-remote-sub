@@ -140,49 +140,6 @@ test('/fs stops a remote removal at the production entry cap', async () => {
   assert.equal(fs.has(dir), false)
 })
 
-test('the explorer refreshes an expanded directory and keeps the incomplete removal message visible', async t => {
-  const { sftp, fs } = inMemorySftp({
-    '/project/tree/locked.txt': 'locked', '/project/tree/healthy.txt': 'removable',
-  }, { '/project/tree/locked.txt': 'unlink' })
-  const f = httpRemove(sftp)
-  const reply = (data, status = 200) => ({ ok: status < 400, status, json: async () => data })
-  const ui = mountClient({ withHostChrome: true, fetch: async (url, opts) => {
-    const { pathname, searchParams } = new URL(url, 'http://localhost')
-    if (pathname === '/dsh-remote/resolve-mirror') return reply({ remotePath: '/project' })
-    if (pathname === '/dsh-remote/status') return reply({ connected: true })
-    if (pathname === '/dsh-remote/fs') {
-      const { status, body } = await f.remove(JSON.parse(opts.body).path)
-      return reply(body, status)
-    }
-    if (pathname === '/dsh-remote/ls') {
-      const path = searchParams.get('path')
-      const items = fs.list(path).map(({ filename, entry }) => ({ name: filename, type: entry.type }))
-      return reply({ path, items })
-    }
-    return reply({})
-  } })
-  t.after(() => ui.dispose())
-  const explorer = ui.body('dsh-remote/explorer')
-  const props = { sessionId: 'remove', useTabInfo: () => ({ tab: { visible: true, actions: {} } }) }
-  const wrapper = await ui.settleComponent(p => ui.React.createElement('div', null, explorer(p)), props)
-  const panel = ui.components(wrapper).find(c => c.type.name === 'RemoteExplorerTab')
-  ui.resetState()
-  const render = () => ui.settleComponent(panel.type, { ...panel.props, expanded: [dir] })
-  let tree = await render()
-  assert.match(ui.textOf(tree), /healthy\.txt/)
-  const row = ui.elements(tree).find(e => e.props['data-rw-tree-row'] === dir)
-  row.props.onContextMenu({ clientX: 10, clientY: 10, preventDefault() {}, stopPropagation() {} })
-  tree = await render()
-  ui.elements(tree).find(e => typeof e.props.getAnchorRect === 'function').props.onSelect('delete')
-  tree = await render()
-  ui.components(tree).find(c => c.type.name === 'ConfirmDialog').props.onAnswer(true)
-  await ui.tick()
-  tree = await render()
-  assert.match(ui.textOf(tree), /incomplete removal.*after removing 1 entry/)
-  assert.match(ui.textOf(tree), /locked\.txt/)
-  assert.doesNotMatch(ui.textOf(tree), /healthy\.txt/)
-})
-
 test('rw_remove reports and audits failed removal and successful retry separately', async t => {
   const fs = new FakeFs({ '/project/tree/nested/file.txt': 'removable' })
   const rmdir = fs.rmdir.bind(fs)
