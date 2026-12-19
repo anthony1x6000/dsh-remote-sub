@@ -84,7 +84,8 @@ test('local workspace adapter roots every sftp operation in the session director
 
   await fs.symlink(b, path.join(dir, 'external'), process.platform === 'win32' ? 'junction' : 'dir')
   await assert.rejects(() => disk.readFile(path.join(dir, 'external', 'private.txt')), /outside/)
-  await assert.rejects(() => pool.mkdirTree(path.join(a, 'escape')), /outside|ENOENT/)
+  await fs.symlink(b, path.join(a, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')
+  await assert.rejects(() => pool.mkdirTree(path.join(a, 'escape', 'newdir')), /outside/)
   await pool.removeTree(path.join(a, 'new'))
   assert.equal(await fs.readFile(path.join(b, 'private.txt'), 'utf8'), 'other project')
   await assert.rejects(() => disk.readFile(path.join(a, 'missing.txt')), error => error.code === 'ENOENT')
