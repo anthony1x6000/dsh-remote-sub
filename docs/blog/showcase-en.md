@@ -1,78 +1,75 @@
-# dsh-remote: a remote workspace for DeepSeek Harness
+# dsh-remote: SSH hosts as remote workspaces in DSH
 
-> Manage several SSH machines, pick a remote workspace right inside the harness Web UI, and let the agent read/write files and run commands on the remote host — without leaving DSH or touching its core.
+> Manage several SSH machines in DSH Web, pick a remote folder, and let the Agent use 21 `rw_*` tools over SSH/SFTP to read and write files, search, sync mirrors, build and test remotely.
 
-## Why
+## Why it exists
 
-The DSH Web GUI intentionally binds `127.0.0.1` (the CLI rejects `--host 0.0.0.0` for safety). Great security, but it means the agent can only touch local files. Real code, build envs, and datasets often live on another box.
+The DeepSeek Harness Web UI only listens on `127.0.0.1`, and the Agent only sees the local filesystem by default. Real code, build environments and datasets often live on another machine, and exposing the whole GUI is not a reasonable trade.
 
-`dsh-remote` flips the model: **you connect out** to machines you maintain. The GUI stays loopback-only; the plugin opens SSH sessions internally — think IDE Remote-SSH, but for the agent.
+`dsh-remote` turns the connection around: **you connect out** to machines you maintain. DSH stays local; the plugin handles SSH/SFTP connections, remote folder selection and Agent tools. It does not bundle a web editor, search page, Git panel or terminal workbench — file previews, workspace listings and session marks use native host surfaces.
 
-## What it does
+## What it provides
 
-After install you get `rw_*` tools plus a picker that takes over the native **Add workspace** flow:
+### Hosts, credentials and folder selection
 
-21 tools, grouped by purpose:
+- Settings manage hosts and credentials per machine. Opening settings or refreshing the list never logs in to SSH; click **Test connection** to run one on-demand probe and show its duration.
+- `~/.ssh/config` is the single source for connection fields (host, user, port, key). The in-app SSH configuration editor can read, edit and save it with external-change conflict protection.
+- Choose between the built-in `ssh2` backend and system `openssh`, with chained jump hosts, `hostKeyMode` verification, encrypted credential storage and optional `tailcat` transport.
+- The remote project picker in **Add workspace** chooses a host and remote folder; confirmation creates or reuses a local mirror under `$DSH_HOME/remote-workspaces`. Each workspace binds its own host, so several machines can run in parallel.
+
+### 21 Agent tools
 
 | Purpose | Tools |
-|---|---|
-| Connect & machines | `rw_connect`, `rw_machines` (filter by `environment`/`location`/`tags`), `rw_info`, `rw_disconnect`, `rw_environment` |
+| --- | --- |
+| Connections & hosts | `rw_environment`, `rw_info`, `rw_connect`, `rw_machines`, `rw_disconnect` |
 | Workspace | `rw_pick_workspace`, `rw_list_dir`, `rw_stat` |
 | Files | `rw_read_file`, `rw_write_file`, `rw_edit` (atomic write + mtime optimistic lock), `rw_append`, `rw_mkdir`, `rw_remove`, `rw_move` |
-| Run & search | `rw_exec` (per-call timeout, real cancellation, promote-to-background), `rw_search` |
-| Sync | `rw_sync`, `rw_push` (conflict-aware, three-way) |
+| Run & search | `rw_exec` (timeout, cancellation, background for long tasks), `rw_search` |
+| Sync | `rw_sync`, `rw_push` (conflict-aware, never silently overwrite) |
 | Transfer | `rw_download`, `rw_upload` |
 
-### The workspace picker (native Add-workspace dialog)
+Tool cards show real exit codes, duration, build output, clickable compiler diagnostics and applied diffs for successful writes/edits. Remote `@` completion indexes the remote tree by default; `AGENTS.md` / `CLAUDE.md`, `.dsh/skills` and `.agents/skills` are injected or discovered per workspace.
 
-- **Centered modal** — never squeezed into the narrow sidebar.
-- Defaults to the **本机 (local)** tab (system folder chooser / typed local path).
-- Switch to **远程 (remote)**: machine `<select>` → path field **auto-fills `/`** with **live per-level directory autocomplete** (pick one level, the next appears — OS/VSCode-style).
-- **浏览…** floating browser for the remote tree; a pick only fills the input for review, then you commit.
-- On commit, the plugin mirrors the remote dir into a **real local workspace object**, so normal workspace + agent-fs flows just work.
+### Native host previews and session marks
 
-Real capture (host scrubbed):
+Remote session rows carry a green dot and the header shows a host chip; a session counts as remote only when its cwd sits inside a remote mirror. Native file previews, workspace file listings and `file:line` links read remote content through the session binding (`workspaceFilesRemote: false` falls back to the mirror).
 
-<img src="https://cdn.jsdelivr.net/gh/flymysql/dsh-remote@main/docs/ui-picker-panel.png" alt="dsh-remote workspace picker, real screenshot" width="720"/>
+## Screenshots
 
-Settings pane (light theme, real capture, host scrubbed):
+Remote folder picker (host scrubbed):
 
-<img src="https://cdn.jsdelivr.net/gh/flymysql/dsh-remote@main/docs/ui-settings-panel.png" alt="dsh-remote settings, real screenshot" width="720"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="Choose a remote folder: fixed path and confirm bar with the folder list taking most of the dialog" width="720"/>
 
-### Recent milestones (0.8.50 → 0.8.54)
+Host settings (on-demand connection checks and duration):
 
-The plugin moves fast; a few capabilities deserve calling out:
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="Remote host settings: on-demand connection checks with duration and host configuration" width="720"/>
 
-- **Remote sandbox (0.8.54)** — remote commands used to run under **no policy at all**: a local session has read-only / workspace-write, but every `rw_*` call bypassed it entirely. The plugin now applies the same resolved mode, and a denial carries the same sandbox error and escalation hint a local one does. To be explicit: this is **containment, not a security boundary** (paths are compared lexically, so remote symlinks can escape) — deploy hard boundaries on the remote side.
-- **Embedded PTY terminal (0.8.54)** — `rw_exec` runs one command and closes, with no PTY, so `vim`, `top` and `sudo` prompts were impossible. A persistent PTY channel changes that; sessions are host-owned, so closing the browser does not kill the remote shell, and they are reclaimed after 30 idle minutes.
-- **No silent plaintext downgrade (0.8.54)** — when the OS keychain refused a password, the plugin used to fall back to writing it in **plaintext** into `machines.json`. It now saves nothing and says why; set `credentialFallback: plain` for the old behaviour.
-- **Host grouping + multi-hop bastions (0.8.54)** — label machines with `environment`/`location`/`tags` and filter by group; a bastion may carry its own `proxy`, giving `ProxyJump a,b,c` chains where credentials **do not inherit across hops**.
-- **Instruction files reach the context (0.8.52–0.8.53)** — a remote workspace `AGENTS.md` is discovered, mirrored and indexed; reading a nested file injects the **whole ancestor chain** of instruction files, matching local-session behaviour.
-- **SFTP timeout self-healing (0.8.52)** — one 20s timeout used to wedge that machine's SFTP permanently (leaking across sessions until a reconnect). A timeout now invalidates the channel and two consecutive ones rebuild the connection; `rw_edit` also writes atomically, so an interrupted write cannot truncate the remote file.
+SSH configuration editor (in-app save with external-change protection):
+
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-ssh-editor.png" alt="In-app SSH configuration editor with read, save and external-change conflict protection" width="720"/>
 
 ## Install
 
 ```sh
-dsh plugin add dsh-remote
+dsh plugin --profile web add dsh-remote
 ```
 
-Then: DSH Web GUI → Settings → 远程工作区 → add a machine (host/port/user + password or key path) → **+ Add workspace** → **远程** tab → pick machine, pick dir, commit.
+Restart DSH Web and refresh the page after installing, configure hosts under Settings → Remote workspaces, then choose a remote folder from **Add workspace**.
 
-> `privateKeyPath` is used only when explicitly provided; otherwise a password is required. Credentials stay on the local machine and are never echoed in the UI.
+## Safety boundaries
 
-## Safety
-
-- **No changes to `dsh-workspace` core** — the plugin fills the native directory-flow slots at priority −100.
-- Web GUI stays loopback-only; the plugin only connects **out** to machines you configured.
-- Passwords are stored locally, never shown back. Since v0.5.5 the implicit `~/.ssh/id_rsa` default is gone — credentials must be explicit.
-- Granting the plugin machine credentials means the agent can run shell commands as your user on that host — **only add machines you trust.**
+- The plugin only connects **out** to hosts you configure; DSH Web stays loopback-only under the host.
+- Passwords are stored in the local encrypted credential store by default; if that fails, `credentialFallback: refuse` prevents a plaintext downgrade.
+- `remoteSandbox` applies session sandbox semantics to remote reads, writes and commands, but this is **containment, not a security boundary** (paths are compared lexically and remote symlinks can escape). Enforce hard boundaries on the remote side with containers, separate accounts or ACLs.
+- Granting host credentials lets the Agent run commands as that user on the remote machine — only add trusted hosts.
 
 ## Links
 
 - Repo: https://github.com/flymysql/dsh-remote
 - npm: https://www.npmjs.com/package/dsh-remote
+- Full reference: https://github.com/flymysql/dsh-remote/blob/main/docs/reference.en.md
 - Changelog: https://github.com/flymysql/dsh-remote/blob/main/CHANGELOG.md
 
 ---
 
-*Feedback, issues, and PRs welcome. If you build DSH plugins too, say hi.*
+*Feedback and focused PRs are welcome.*

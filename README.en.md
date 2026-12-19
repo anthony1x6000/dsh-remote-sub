@@ -10,9 +10,9 @@
 
 Maintained by [@flymysql](https://github.com/flymysql) · [Homepage](https://flymysql.github.io/dsh-remote/) · [Blog](https://gitpull.cn) · [Discussions](https://github.com/flymysql/dsh-remote/discussions) · [Issues](https://github.com/flymysql/dsh-remote/issues) · [中文说明](https://github.com/flymysql/dsh-remote/blob/main/README.md)
 
-![dsh-remote — remote projects, complete context](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-overview.png)
+![Choose a remote folder and create a remote workspace](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png)
 
-Turn SSH hosts into everyday development workspaces in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): manage projects across hosts, browse and edit remote files, search names and contents, use terminals, inspect Git diffs. Agents read and write files, run commands, build and test in their assigned remote workspace. Multiple workspaces can run independently in parallel.
+Turn SSH hosts into remote workspaces in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): manage connections and credentials per machine, choose a remote folder, and let the Agent use 21 `rw_*` tools to read and write files, search, sync mirrors and run commands over SSH/SFTP. Each workspace binds its own host so projects on several machines can run in parallel. The plugin provides connection management, workspaces, Agent tools and host integrations; it no longer bundles an editor, search page, Git view or terminal workbench.
 
 ## Install
 
@@ -31,50 +31,54 @@ After installation or an upgrade, restart DSH Web and refresh the page. Check au
 ## Start in 3 steps
 
 1. **Configure a host**: open Settings → Remote workspaces to edit SSH configuration or save credentials. Hosts already in `~/.ssh/config` are listed there — open the row's `…` menu and choose **Edit** to save it as a machine and fill in its login password (the entry is the same `…` menu before and after saving). Opening settings only reads local configuration and never logs in to any host. To check a host, click **Test connection** on that row (or test from its edit form); each click probes only that host.
-2. **Create a workspace**: Add workspace → Remote, then choose a host and folder. Each workspace binds its own host; settings have no folder selection or global active host.
-3. **Develop remotely**: open workspace files to edit with syntax highlighting, search, run commands and collaborate with the agent. Files open ready to edit.
+2. **Create a remote workspace**: Add workspace → Remote, then choose a host and folder. Confirmation creates or reuses the local mirror and opens the workspace through the host. Each workspace binds its own host; settings have no folder selection or global active host.
+3. **Let the Agent work**: in a remote session the Agent uses `rw_*` tools to read and write files, search, sync and run commands. Tool cards show applied changes, actual exit codes, compiler diagnostics and paths; local projects keep using the host's native tools.
 
 <img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="Remote folder picker with fixed path and confirmation controls and a large directory list" width="720"/>
 
 ## Local workspaces too
 
-Open a normal local project and choose **Workspace files** to use the same file tree, highlighted editor, recursive search, Git diffs and local terminal. No SSH setup is required. Agents keep using the host’s native file and command tools; local and remote projects can run in parallel.
+Local projects need no SSH setup or this plugin to keep using file browsing, editing and terminals: the DSH host's own capabilities are unchanged, and the Agent keeps using native `read` / `write` / `edit` / `bash` tools. The plugin only takes over the remote-session context and `rw_*` tools; local sessions receive no remote-workspace context and can run alongside remote projects.
 
 ## Everyday development
 
 ### Search remote names and contents
 
-Find files, directories or content recursively without expanding folders or syncing a mirror first. The default view keeps scope and progress compact; expand search options or scan details when needed. Case sensitivity, ignored directories, stop and retry remain available. Results reveal a directory or open the matching file line.
+The Agent's `rw_search` recursively searches remote file names, directory names or contents over SSH without expanding folders or syncing a mirror first. Case sensitivity and ignore options are available, with time and entry caps; results open matching lines, and hitting a cap or timeout returns explicit partial results. For quick host-side lookup, remote `@` completion also indexes the remote tree by default.
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-search-results.png" alt="Compact remote recursive search results with a nested directory and file" width="675"/>
+### Read, write, build and test with the Agent
 
-### Inspect remote Git changes
+`rw_read_file`, `rw_write_file`, `rw_edit`, `rw_append`, `rw_exec` and `rw_remove` / `rw_move` cover everyday edits and builds. Tool cards show applied diffs, paths and added/deleted line counts for successful changes, plus actual exit codes, durations and build output for commands. Compiler diagnostics are clickable and open at the matching location through the session-bound remote in the host's native file preview. Verify remote results with `rw_read_file` / `rw_stat` before reporting.
 
-Switch between working-tree and staged diffs, filter files and jump from a changed line to source. The browsing panel stays read-only and never stages, commits or pushes.
+### Mirrors and on-demand sync
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-git.png" alt="Remote Git working-tree and staged changes with file list and source diff" width="675"/>
+Each remote workspace maps to a local mirror under `$DSH_HOME/remote-workspaces`. File access goes directly over SSH/SFTP; `rw_sync` pulls the mirror, `rw_push` uploads it, or `autoPush` writes changes back when enabled in settings. Files changed on both sides are reported as conflicts and never silently overwritten. Sync applies size, file-count, depth and ignore limits; large files can move individually with `rw_download` / `rw_upload` (still subject to `maxFileBytes`), and long operations can run in the background with `async: true`.
 
-### Run a remote terminal
+### SSH and host management
 
-The terminal starts in the session's remote directory. A pixel fish welcomes you before the real SSH shell; saved credentials can answer authentication automatically, and multiple terminals can run together.
+The `native` backend uses built-in ssh2 for password, key, agent and OTP authentication; the `openssh` backend drives the local `ssh` command, supporting GSSAPI/Kerberos, `ProxyCommand`, `PKCS11Provider` and other system configuration. `~/.ssh/config` is the single source of connection fields: edits take effect immediately, jump hosts can be chained, and host keys follow `hostKeyMode`. Passwords stay in the local encrypted credential store by default; when the store fails, `credentialFallback` refuses to downgrade to plaintext. Settings probe a host only when **Test connection** is clicked; opening the page never logs in automatically.
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-terminal.png" alt="Native remote terminal with pixel fish and actual SSH command output" width="1000"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="Remote host settings with on-demand connection checks and durations, managing host configuration without choosing a workspace folder" width="1000"/>
+
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-ssh-editor.png" alt="In-app SSH configuration editor with read, save and external-change conflict protection" width="1000"/>
+
+### Completion, remote instructions and skills
+
+`@` completion in a remote session lists the remote tree without a prior sync; `fileReference*` settings tune result count, excluded directories and traversal time. Remote `.dsh/skills`, `.agents/skills` and user-level skill directories under the SSH user's home enter the DSH skill catalog, with full bodies loaded over SFTP on demand. Instruction files such as `AGENTS.md` / `CLAUDE.md` are injected into session context as the workspace and files are touched. With `auditLog` on, commands and file operations are recorded in the local audit log.
 
 ### Optional tailcat transport
 
 Instead of reaching an SSH port over the network directly, a machine can dial through [tailcat](https://github.com/tailscale/tailcat), which carries SSH over Tailscale's WireGuard data plane without the Tailscale control plane. Run `tailcat serve <ssh-port>` on the remote, then put its `tc...` address (and optionally a tailcat key or binary path) on the machine in Settings → Remote workspaces. The machine switches to the system-OpenSSH backend and uses `tailcat` as its `ProxyCommand`; credentials, host keys and SFTP stay unchanged. tailcat is an external CLI you install yourself (pin a version — its interface has no stability guarantee), and the address is a credential: keep it private and prefer a saved server key with `--allow`.
 
-### Edit and build with the agent
+### Session marks and native host previews
 
-Tool cards show applied changes, actual exit codes and build output, with compiler diagnostics linking to source. Saving detects remote conflicts, preserves CRLF and protects newer input typed during the save.
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-applied-diff.png" alt="Applied remote agent edit with diff, file path and added/deleted line counts" width="485"/>
+Remote session rows carry a green dot, with `user@host:port` and the remote path on hover, and the session header shows a host chip; a session counts as remote only when its cwd sits inside a remote mirror. Host-native file previews, workspace file listings and `file:line` links read remote content through the session binding (`workspaceFilesRemote: false` falls back to the mirror) without a plugin editor.
 
 ## Compatibility and limits
 
 - Primarily targets **DSH Web 0.2.x** and supports **0.3.0-rc.1**, **0.3.0-rc.2** and **0.3.0-rc.3**. DSH 0.2.2 needs **Node.js ≥24.9**. See the [compatibility reference](https://github.com/flymysql/dsh-remote/blob/main/docs/reference.en.md#dsh-version-compatibility) for older-host fallbacks, Desktop and agent-diff differences.
 - On **0.2.3-alpha.4**, **0.3.0-rc.1**, **0.3.0-rc.2** and **0.3.0-rc.3**, a workspace bound through a concrete SSH config alias can explicitly opt into official SSH Environment / exec-host. The header identifies the backend and offers an explicit switch back; dsh-remote remains the default and official sandbox failures never fall back to plugin SSH. See [coexistence requirements and limits](https://github.com/flymysql/dsh-remote/blob/main/docs/reference.en.md#official-ssh-environment-coexistence).
-- Files access the remote host directly; mirrors sync on demand. Drafts live in page memory and can be lost after a crash or forced exit.
+- File reads and writes go directly over SSH/SFTP; local mirrors sync on demand. The plugin ships no web editor, search page, Git diff page or remote terminal; use Agent tools, native host previews or your own SSH client for those tasks.
 - Only connect to trusted hosts. The agent runs commands as your configured SSH user.
 - Tailscale SSH `check` mode is an expected login step: when `ssh` asks for an additional check, `rw_connect` and the SSH tools return the `https://login.tailscale.com/a/...` approval link instead of a timeout. Open the link, approve it, and retry; remote agents are instructed to relay the link to you.
 

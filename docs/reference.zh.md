@@ -20,97 +20,62 @@
 
 由 [@flymysql](https://github.com/flymysql) 维护 · [主页](https://flymysql.github.io/dsh-remote/) · [博客](https://gitpull.cn) · [讨论区](https://github.com/flymysql/dsh-remote/discussions) · [Issue](https://github.com/flymysql/dsh-remote/issues) · [English](https://github.com/flymysql/dsh-remote/blob/main/README.en.md)
 
-![dsh-remote —— 把任意 SSH 机器变成真正的 DSH 工作区](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/cover.png)
-
 **为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）打造的远程工作助手。**
 
-维护多台 SSH 机器，然后在「选择工作区」时选一个**远程工作区**（或**本地工作区**），Agent 就能在不离开 harness 的情况下直接操作——列文件、读代码、在远程主机上跑构建/命令，并把远程目录镜像成一个真实的本地工作区对象。
+维护多台 SSH 机器，在「选择工作区」时选择一个**远程工作区**，Agent 就能在不离开 harness 的情况下通过 `rw_*` 工具读写远程文件、搜索、同步镜像并在远端运行构建和命令。插件负责连接、凭据、目录选择、镜像和宿主集成；网页编辑器、搜索页、Git 差异页与远程终端工作台已移除。
 
 DSH 的 Web 界面刻意只监听 `127.0.0.1`（CLI 为安全拒绝 `--host 0.0.0.0`）。本插件反过来：**由你主动连出**到你维护的机器，选一个工作区，然后通过 DSH 原生的工作区 + 文件流来工作——**不改动 `dsh-workspace` 核心**。
 
 ## 1.0 工作区体验
 
-最近远程项目可直接搜索并打开；文件树保留会话上下文，文件以原生标签页查看和编辑。Agent 的远程命令展示实际退出码、耗时和编译诊断，点击诊断可打开远程文件对应行。文件支持查找、换行、Markdown 预览和保存快捷键，重新打开会读取 Agent 的最新修改。
+远程会话把插件提供的 `rw_*` 工具注入模型上下文，并让宿主原生的文件预览、工作区文件列表、`file:line` 链接与会话标记按会话绑定的远端读取内容。Agent 的工具卡展示实际退出码、耗时、构建输出、可点击的编译诊断，以及成功修改的已应用 diff。插件不再提供网页编辑器、文件树面板、搜索页、Git 面板、浏览器下载按钮或远程终端。
 
-未保存草稿保存在当前页面内存，离开页面前会提醒；浏览器崩溃或强制退出仍可能丢失。文件栏直接访问远端；镜像通过 `rw_sync` / `rw_push` 按需同步，或显式启用 autoPush。同步完成表示该次操作的结果，不保证之后两端持续相等。
+本地镜像位于 `$DSH_HOME/remote-workspaces`，通过 `rw_sync` / `rw_push` 按需同步，或显式启用 autoPush；同步完成只表示该次操作的结果，不保证之后两端持续相等。本地项目继续使用 DSH 宿主自带的编辑器和终端，插件只接管远程镜像会话。
 
-新界面以 DSH Web 0.2.x 为主要验收目标；DSH 0.2.2 要求 Node.js ≥24.9。旧宿主缺少扩展接口时使用现有回退路径。插件不托管扩展。Git 面板仅供检查改动，写操作需在工作台确认。
+主要验收目标为 DSH Web 0.2.x；DSH 0.2.2 要求 Node.js ≥24.9。旧宿主缺少扩展接口时使用回退路径，插件不托管扩展。
 
 ## 界面预览
 
-**Agent 编译诊断与远程源码定位** —— 查看实际退出码和错误，点击诊断进入远程文件对应行：
+**远程工作区选择器** —— 选择主机与远程目录，确认后创建或复用本地镜像：
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-agent.png" alt="Agent 远程编译错误、退出码与源码行定位" width="1000"/>
-
-**文件查看与查找** —— 行号、语法高亮、匹配跳转和自动换行：
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-file.png" alt="远程文件中的查找、匹配计数、换行和高亮" width="620"/>
-
-**原生远程终端** —— 明确启动 remote ssh，进入当前会话的远程目录：
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-terminal.png" alt="DSH 原生远程终端实际输入与命令输出" width="1000"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="远程工作目录选择器：固定路径与确认栏，目录列表占据弹窗主要区域" width="720"/>
 
 **主机设置** —— 按需检测连通性与耗时，配置和工作区操作分开：
 
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="远程主机设置：独立连接检测与耗时，编辑和删除主机，无全局当前主机或目录选择" width="1000"/>
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-panel.png" alt="远程主机设置：按需检测连接与耗时，管理主机配置，不选择当前工作区目录" width="1000"/>
+
+**SSH 配置编辑** —— 在页面中读取、修改并保存 SSH 配置，带外部修改冲突保护：
+
+<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/settings-ssh-editor.png" alt="内置 SSH 配置编辑器：读取、保存和外部修改冲突保护" width="1000"/>
 
 ## 功能
 
-![1.0 核心能力：最近项目、文件、Agent 结果、远程终端、镜像同步与恢复](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/features.png)
-
-上图是能力总览；下面只列**上图没说清、但用起来需要知道**的部分。
-
 ### 日常开发主路径
 
-Agent diff 兼容性：DSH 0.2.0-rc.2 的 PTC 宿主不持久化 `presentationMeta`，成功编辑仍显示替换片段，不标为完整的已应用 diff。0.2.0 原生调用以及 0.2.1/0.2.2 的原生调用、PTC 支持完整 diff。
-
-- **文件与会话一起工作**：原生文件树直接读取当前会话绑定的远端目录，文件在标签页中打开，支持代码高亮、文件内查找、行号定位、编辑和保存；无需先把项目同步到本地镜像。
-- **下载到本机**：文件树行尾按钮、右键菜单和文件标签页的工具栏都能把文件直接保存到运行浏览器的那台机器（`GET /dsh-remote/download`，按 1 MiB 分块流式返回，受 `maxFileBytes` 上限约束）；「下载到本地镜像」仍写到 DSH 主机，本地工作区的下载同样受会话根目录围栏约束。
-- **递归搜索远端项目**：搜索文件与目录名称、仅文件、仅目录，或文件内容。输入后立即显示准备状态，默认只保留状态、结果与扫描摘要，可停止和重新搜索；展开「扫描详情」查看目录、文件、耗时与跳过项。结果支持展开目标目录，或打开内容匹配的对应行；默认跳过依赖、构建目录和配置的忽略项，展开「搜索选项」可切换包含忽略目录、区分大小写。达到数量或时间上限会提示部分结果。
-- **多 checkout 与提交图（#353）**：Git 页签可切换主仓库、其全部 worktree，以及工作区子目录里的独立克隆；每个 checkout 的工作区/暂存 diff 和提交图都随选择更新，按 common-dir 识别共享对象库。提交图按 parents 计算 lane 并绘制合并边，不依赖镜像中的 `.git`，全程只读，不提交或修改暂存区。
-- **保存时保护已有修改**：远程编辑使用内容 revision/hash 检测外部修改，包括时间戳未变的内容变化，冲突时保留草稿。CRLF 文件保存后保留换行格式；保存期间继续输入、切换文件或会话时，较早请求的响应不会清掉较新的输入。写入先落入相邻临时文件、复核后替换，这是乐观冲突检测，不是跨进程文件锁。
-- **看清 Agent 实际改动**：Agent 的远程写入、编辑与追加成功后，在工具卡中展示已应用的 diff、增删行数和路径；大文件、二进制或无法取得基线时说明预览范围。命令卡继续展示实际退出码、构建输出和可点击的编译诊断。
-- **回看一轮远程修改（#403）** 在 DSH 0.3.0-rc.3 上，轮末的「已编辑 N 个远程文件」卡片汇总成功的写入、编辑和追加。展开可查看每次差异，点击文件名可打开该会话的远端文件。同一文件只计一次，增删行数按操作累计。缺少完整差异时会提示统计不完整。宿主没有提供轮末接口或改动记录时，仍可查看原有的工具卡。
-
-DSH 0.2.0-rc.2 的 PTC 子调用不保存展示元数据，编辑卡仅显示请求的替换片段，不标记已应用 diff；已验收的 0.2.0 原生调用及 0.2.1-rc.5 / 0.2.2-rc.1 原生与 PTC 调用支持完整改动展示。
-- **目录选择与终端细节**：浏览目录时列表占据弹窗主要区域，固定路径和操作栏，支持键盘进入、返回与取消；640px 高窗口能看到 8 行目录。远程终端以轻量的 DSH 像素鱼欢迎图替代重复的连接说明，随后交给真实 SSH shell。
-
-**远程搜索进度** —— 扫描尚未在文件树展开的目录，并显示实际进度：
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-search-progress.png" alt="远端递归搜索进行中：已扫描目录、文件、耗时与停止操作" width="675"/>
-
-**搜索结果** —— 区分文件和目录，点击进入远端位置：
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-search-results.png" alt="远程工作区递归名称搜索结果，包含嵌套目录和文件" width="675"/>
-
-**远端 Git** —— 分开查看工作区与已暂存改动，并从 diff 定位源码：
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workbench-git.png" alt="只读远端 Git 改动与工作区 diff" width="675"/>
-
-**选择工作目录** —— 浏览列表使用弹窗主要高度，确认后再创建工作区：
-
-<img src="https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png" alt="远程工作目录选择器：固定路径和操作栏，紧凑窗口可见八行目录" width="720"/>
-
-其余要点：
-
 - **21 个模型工具**（便于复制/检索）：`rw_environment`、`rw_info`、`rw_connect`、`rw_machines`、`rw_pick_workspace`、`rw_list_dir`、`rw_stat`、`rw_read_file`、`rw_write_file`、`rw_edit`、`rw_append`、`rw_mkdir`、`rw_remove`、`rw_move`、`rw_exec`、`rw_search`、`rw_download`、`rw_upload`、`rw_sync`、`rw_push`、`rw_disconnect`。
+- **会话级远程上下文**：只有会话 cwd 位于远程镜像中时才注入 `rw_*` 远程上下文；普通本地会话不受影响，继续使用宿主原生工具与编辑器。`localTools` 控制本地会话可见的配置类工具。
+- **搜索与读取**：`rw_search` 通过 SSH 搜索远端名称或内容，带超时、扫描条数、忽略目录和部分结果标记。`rw_read_file` / `rw_list_dir` / `rw_stat` 直接读远端；宿主原生文件预览、工作区列表与 `file:line` 链接也按会话绑定读取远端。
+- **Agent 改动与诊断**：成功的 `rw_write_file` / `rw_edit` / `rw_append` 在工具卡展示已应用 diff、增删行数和路径；大文件、二进制或缺少基线时说明预览范围。命令卡展示实际退出码、耗时、构建输出和可点击的编译诊断，点击后通过宿主原生文件预览打开远端位置。DSH 0.2.0-rc.2 的 PTC 子调用不持久化 `presentationMeta`，编辑卡仅显示请求的替换片段而不标记完整已应用 diff；0.2.0 原生调用及 0.2.1-rc.5 / 0.2.2-rc.1 原生与 PTC 调用支持完整改动展示。
+- **镜像与同步**：`rw_sync` 将远端目录拉入 `$DSH_HOME/remote-workspaces` 下的本地镜像，`rw_push` 推回；两边均修改的文件报告冲突而不静默覆盖。`rw_download` / `rw_upload` 搬运单文件，`maxFileBytes` 限制大小；`autoPush` 可在镜像文件被编辑后自动回写。长任务可传 `async: true`。
 - **会话列表里区分本地/远程**（`0.8.43+`）—— 远程会话的行首有一个**绿点**，悬停显示 `user@host:port` 与远端路径；打开该会话后，标题栏还会常显一个主机标签（本地会话两者都没有）。判定只看会话 cwd 是否落在 `$DSH_HOME/remote-workspaces/…` 镜像里，所以「保存过但没在用」的机器不会给本地会话打标。
-- **远程会话的终端开箱即在远端**（`0.8.75+`）—— 侧栏终端的 shell 菜单里有插件贡献的 **remote ssh**：按 cwd 智能路由（远程镜像 → `ssh` 进远端工作目录；本地会话 → 自动回落本地 shell），在没人占位时它还是**默认 shell**。已保存的密码由本机凭据桥自动应答（`0.8.81+`，含操作系统钥匙串里的），不会再每次开终端都问一遍 `password:`。
-- **远程文件预览带行号与语法高亮**（`0.8.86+`）—— 代码文件用宿主自家的 Shiki 引擎着色；AI 回答里的 `文件:行号`（或 `#L行号`）链接点开直接落到那一行并闪烁提示。
+- **宿主原生文件预览** —— 宿主的文件预览、工作区文件列表与 `file:line` / `#L` 链接直接读取会话绑定的远端内容，无需先同步到镜像；`workspaceFilesRemote: false` 可退回镜像读取。插件本身不再带文件树或编辑器界面。
 - **远程项目技能无需先同步**（issue #120）—— 远程工作区的 `.dsh/skills` 与 `.agents/skills` 会直接进入 DSH 技能目录，支持目录型 `SKILL.md` 和顶层 `.md`，完整正文按需经 SFTP 加载；同名时远端内容优先于本地镜像副本。技能里引用相邻资源时用 `rw_list_dir` / `rw_read_file` 读取。写入、推送、autoPush 会立即失效目录缓存；后台或外部进程的修改由每 5 分钟一次的**只失效、不联网**刷新兜底，不会制造定时 SFTP 流量。普通本地会话仍只使用宿主原有技能目录。
-- **审计日志可以在本机直接打开** —— 面板里预览最近条目，另有「打开日志文件」「在文件夹中显示」直接调用本机程序打开那个日志（日志在运行 DSH 的机器上，浏览器打不开它）。
+- **远程指令注入** —— 工作区扫描与 `rw_*` 文件访问会按会话注入远端 `AGENTS.md` / `CLAUDE.md`（含嵌套目录），带内容去重与大小预算；离线机器静默降级，不阻塞工具调用。
+- **审计日志** —— 设置页可预览最近条目，并提供「打开日志文件」「在文件夹中显示」；日志在运行 DSH 的机器上。
 - **远端跨平台** —— 文件访问走 SFTP 协议层（不依赖 POSIX shell），Linux/macOS/Windows 远端都能列/读/写/搜索/同步。
 - **Windows 主机** —— 自动探测平台并定位 Git Bash，命令经 `bash -s` 走 stdin 执行，不受引号/反斜杠转义困扰（`config.shell` 可指定或设 `native` 关闭）；`C:\Users\dev` 与 `/c/Users/dev` 两种写法都接受。
 - **长任务异步化** —— `rw_sync`/`rw_push` 传 `async: true` 返回 `taskId`，可查询进度/结果/取消。
 - **数据跟随 Harness 根目录** —— 机器清单与镜像在 `$DSH_HOME/remote-workspaces`；0.6 之前的数据首次启动自动迁移。
 - **`~/.ssh/config` 是连接四字段的唯一来源**（`0.8.50+`，issue #50）—— 保存机器时把 主机/用户/端口/私钥 写入 `~/.ssh/config` 的受管块（`# dsh-remote: managed` 标记，只动自己的块；你手写的同名 Host 块绝不覆盖，会提示冲突）。之后**改这个文件立即生效**：任何 Host 块点名的主机（含字面 IP），连接都按文件解析（裸 `Host *` 是通用默认，不算点名）；机器记录里的副本只做兜底，插件自己的状态（最近工作区/延迟等）仍存注册表。
+- **SSH 传输与凭据** —— `native` 后端使用内置 ssh2，`openssh` 后端驱动本机 `ssh` 以支持 GSSAPI/Kerberos、`ProxyCommand` 等；跳板机可多级串联，`hostKeyMode` 校验主机密钥，密码默认存于本机加密凭据存储，写入失败按 `credentialFallback` 拒绝降级明文。
+- **tailcat 传输** —— 设置 `tailcatAddress` 后通过 `tailcat` CLI 作为 `ProxyCommand` 拨号，SSH/SFTP 与认证不变。
 - **不改动 `dsh-workspace` 官方代码** —— 全部作为普通插件实现。
 
 ## 1.0.1 升级修复
 
 自动更新支持运行中切换模式、立即检查、默认每 30 分钟检查、失败重试与状态提示；磁盘已升级时会尝试切换运行版本。
 
-支持 DSH 0.2.1-rc.5。升级时会替换页面残留的旧样式；“编辑 SSH 配置”直接打开内置编辑器，支持保存、快捷键与外部修改冲突保护。远程会话点击原生“工作区文件”入口，会显示并读取该会话的远程目录；无需先同步到本地镜像。
+支持 DSH 0.2.1-rc.5 至 0.3.0-rc.3。升级时会替换页面残留的旧样式；内置 SSH 配置编辑器支持保存、快捷键与外部修改冲突保护。远程会话的原生文件预览按会话绑定读取远端内容。
 
 通过 CLI 更新插件后，请完整重启 DSH Web 并刷新浏览器，使前后端同时切换。设置页会提示仍在运行的旧服务版本。
 
@@ -134,17 +99,16 @@ caret 在 `0.x` 上会锁死小版本线（`^0.1.x` 容不下 `0.2.x`，反之�
 2. 通过**同一个别名**创建 dsh-remote 镜像并在此镜像中打开会话，点击会话头部的「改用官方 SSH」，或调用 `rw_environment(action="official")`。插件先校验别名、官方 handle 与规范化目录，再由 `ctx.toolExecHosts.set()`（旧线回退 `ctx.toolEnvironments`）记录选择。字面量连接、无法匹配的目录及 Windows/其他连接类型继续使用原路径。
 3. 使用内置 `read` / `write` / `edit` / `grep` / `glob` / `bash` 读取、修改、编译和运行。native schema、PTC SDK 与 dispatch 会隐藏旧 `rw_*`，仅保留独立的 `rw_environment` 状态/切换入口，避免经插件 SSH 绕过官方权限。头部会显示当前后端，点击「切回 dsh-remote」可显式恢复。
 
-文件树、编辑器、Git diff 和终端继续使用原工作区绑定；只有 Agent 工具执行环境改变。远端需 POSIX shell、受支持的 Node（`^24.22.3 || >=26.13.1`）及已信任或固定的 host key。受限模式的 Shell 还需要官方支持的沙箱 runner（Linux 通常为 bubblewrap）；缺失时官方会报错，不会回退到插件 SSH。当前已在上述三个宿主版本上验证同一 SSH config 别名的场景。
+只有 Agent 工具执行环境改变；宿主原生文件预览、工作区列表与文件链接仍按会话绑定读取远端。远端需 POSIX shell、受支持的 Node（`^24.22.3 || >=26.13.1`）及已信任或固定的 host key。受限模式的 Shell 还需要官方支持的沙箱 runner（Linux 通常为 bubblewrap）；缺失时官方会报错，不会回退到插件 SSH。当前已在上述三个宿主版本上验证同一 SSH config 别名的场景。
 
 ### 官方 Desktop 兼容适配（实验性）
 
 对 [DeepSeek 官方 Desktop](https://github.com/deepseek-ai/deepseek-harness) 的适配（以 `0.1.5-rc.2` Host 协议验证，不修改 Harness 核心）：
 
 - 经 `ctx.connection.fetch` 注册 `/api/dsh-remote/*`，由 Desktop 的 `dsh-app:` 通道承载，不启动 Web Server。
-- 经 `sidebarRightTabs` 提供原生「远程文件」入口，不把远端路径传给本地预览器。
-- `dsh-better-sidebar` 不再内置；官方 Desktop 用原生右侧栏，不需要它。
+- 插件不再注册自己的右侧栏或文件标签页；远程内容由宿主原生文件预览和会话绑定读取。
 
-已验证 Host 启动、IPC 请求、真实 SSH 的只读连接/列目录/读文件，以及双机会话路由（侧栏 `/ls` `/read` `/write` `/fs` 带 `sessionId` 时按会话选机）。原生文件 tab 的完整 GUI、失败/取消交互、非 macOS 宿主仍属实验性。Desktop 安装器可能需为 `ssh2` / `cpu-features` 可选构建脚本配置策略。
+已验证 Host 启动、IPC 请求、真实 SSH 的只读连接/列目录/读文件，以及带 `sessionId` 的多机会话路由。Desktop 上的完整交互、非 macOS 宿主仍属实验性。Desktop 安装器可能需为 `ssh2` / `cpu-features` 可选构建脚本配置策略。
 
 ### 已发布的 Web bundle
 
@@ -152,7 +116,7 @@ caret 在 `0.x` 上会锁死小版本线（`^0.1.x` 容不下 `0.2.x`，反之�
 dsh plugin add dsh-remote
 ```
 
-插件只安装并挂载自身。DSH Web 的原生侧栏支持远程文件浏览、编辑和终端；[dsh-better-sidebar](https://www.npmjs.com/package/dsh-better-sidebar) 为可选集成，无需安装即可使用工作区与 Agent 工具。
+插件只安装并挂载自身，不内置文件树、编辑器或终端工作台。DSH Web 的原生文件预览与工作区列表可按会话读取远端内容；[dsh-better-sidebar](https://www.npmjs.com/package/dsh-better-sidebar) 不再是必需集成。
 
 > **从 0.7.2–0.8.17 升级：** 内嵌侧边栏会消失，旧 profile 里 `id: dsh-remote-sidebar` 的覆盖可以删除。
 
@@ -161,7 +125,7 @@ dsh plugin add dsh-remote
 ## 快速上手
 
 1. **配置主机** —— 设置 → 远程工作区：列出 `~/.ssh/config` 与已保存的主机。打开页面、刷新列表或等待注册表轮询只读取本地配置，不会登录 SSH；需要检查时点击该行的「检测连接」，每次点击只对这台主机执行一次连接测试并显示耗时。检测不选目录、不切换工作区，也不要求先“连接”。点「编辑 SSH 配置」添加 Host 段，再「刷新」；已保存主机的更多菜单可编辑密码、认证方式等配置。
-2. **新建远程工作区** —— 从侧栏「添加工作区」进入远程项目选择器，选择主机与远程目录，或直接打开最近项目。确认后创建/复用本地镜像并由宿主打开工作区。每个工作区独立绑定主机，可同时在多台远程主机上工作，设置页没有“当前远程机”。本机项目仍可通过系统文件夹选择或内置目录浏览器打开。
+2. **新建远程工作区** —— 从侧栏「添加工作区」进入远程项目选择器，选择主机与远程目录，或直接打开最近项目。确认后创建/复用本地镜像并由宿主打开工作区。每个工作区独立绑定主机，可同时在多台远程主机上工作，设置页没有“当前远程机”。本地项目继续由宿主原生流程打开，使用宿主自己的编辑器与终端。
 3. **让 Agent 工作** —— 当作普通工作区使用，例如 `rw_read_file` / `rw_write_file` / `rw_edit` / `rw_exec` / `rw_search` / `rw_sync` / `rw_push`（完整列表见上文）。
 
 > **Remote context 是 session 级的**：只有当前 session 的工作区是某个远程镜像时，system prompt 才注入「Remote workspace」段落；普通本地 session 不受影响，模型也不会主动调 `rw_*`。
@@ -209,7 +173,7 @@ npx --yes @deepseek-ai/dsh plugin --profile web add D:/path/to/dsh-remote
 npx --yes @deepseek-ai/dsh plugin --profile web remove dsh-remote   # 恢复用发行版
 ```
 
-启动成功后，设置 →「远程工作区」会出现；「Add workspace」流程会带「本机 / 远程」两个 tab（见上方效果图）。
+启动成功后，设置 →「远程工作区」会出现；「Add workspace」流程中可进入远程项目选择器（见上方效果图）。
 
 ## 开发（沙箱优先，勿改产品）
 
@@ -273,20 +237,16 @@ scripts/dev-run.sh --status    # 是否在运行
 | `persistentPowerShell` | bool | `false` | Windows 远端使用持久 PowerShell runspace（issue #352）：跨 `rw_exec` 保留 cwd、环境变量和已加载模块，命令经 Base64 结果帧返回，超时/取消/关闭会回收 worker。需远端有 `pwsh`；`false` 保持现有 Git Bash/原生路径 |
 | `remoteSandbox` | string | `inherit` | 远程操作套用哪套 sandbox 语义（0.8.54+）：`inherit`=读取本机 `ctx.sandboxPolicy` 已解析的模式（read-only 拒远端写入/命令，workspace-write 把远端写入围在 workspace 根内，danger-full-access 全放行）；`off`=不设围栏（旧行为）；也可显式写某一模式。**这是遏制不是安全边界**，硬边界请在远端一侧做 |
 | `credentialFallback` | string | `refuse` | 系统密钥库写密码失败时怎么办（0.8.54+）：`refuse`=不保存该密码（机器照常保存，界面报出失败原因，绝不把明文写进 machines.json）；`plain`=旧的明文回退（会警告）。主动关掉加密（`backend: plain`）不受影响 |
+| `workspaceFilesRemote` | bool | `true` | 让宿主原生 `workspaceFiles` 请求（文件预览、字节窗口、工作区列表）按会话绑定从远端读取，而不是读取本地镜像（issue #194）；`false` 恢复宿主的镜像读取行为 |
 
-> 权威清单是 `lib/index.js` 里的 `Config` schema，本表与之一致。
+> 权威清单是 `lib/main.js` 里的 `Config` schema，本表与之一致。
 
 ## 常见问题 / 排查
 
 快速自救（每条一行；根因故事与设计权衡的完整版搬到了 [docs/troubleshooting.md](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/troubleshooting.md)）：
 
-- **侧边栏「文件」面板显示的是本地目录** —— better-sidebar 接管的那块文件面板读的仍是
-  镜像工作副本（等上游提供远端数据源接口，上游 #1247）；核心的文件预览与工作区列表
-  已直读远端（`workspaceFilesRemote: false` 可退回镜像行为），实时树另有「远程文件」
-  页签（0.8.82 起进入远程会话自动展开，两个右栏世界都算）。
-- **远程终端还要输密码吗？** —— 不用：存过的密码由本机凭据桥自动应答（0.8.81+）；OTP 动态码除外。
-- **远程会话的终端开箱即在远端** —— shell 菜单的 remote ssh 是默认终端（0.8.75+，
-  `remoteTerminalDefault: false` 可关）。
+- **原生文件预览显示的是本地镜像？** —— 默认不是：`workspaceFilesRemote` 让宿主按会话绑定读取远端；设为 `false` 才会退回镜像。插件不再提供自己的文件树、编辑器、搜索页、Git 面板或终端。
+- **Agent 的远程改动在哪里看？** —— `rw_write_file` / `rw_edit` / `rw_append` 的工具卡展示已应用 diff 与增删行数；命令卡展示退出码、输出和可点击的编译诊断。没有单独的轮末汇总页。
 - **主机指纹变了** —— `/remote forget-key`（或设置页 → 机器 → 重新信任）。
 - **连接报「认证失败」** —— 检查用户名/密码/私钥路径；加密私钥要填 Passphrase；OTP 勾选 keyboard-interactive。
 - **连不上内网机器** —— 填「跳板机」主机（可把跳板机本身先配成一台机器）；多级链路也支持。
