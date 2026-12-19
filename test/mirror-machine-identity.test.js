@@ -174,8 +174,8 @@ test('the picker sends machineId on /mirror and /home', () => {
     'commitPath must name the machine the pick was made on')
   // The same commit also tells the host whether the core will adopt the mirror
   // as a workspace (the native Add-workspace flow) or the picker only chose a
-  // folder (settings / Remote Files); the host uses it to decide whether to
-  // pre-register a host-qualified workspace title.
+  // folder (settings, a non-workspace pick); the host uses it to decide
+  // whether to pre-register a host-qualified workspace title.
   assert.match(mirror, /registerWorkspace: registerWorkspace !== false/,
     'commitPath must forward the picker\'s workspace-registration intent')
   const home = bodyOf('pickHome')

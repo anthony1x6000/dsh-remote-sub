@@ -1,6 +1,5 @@
-// Panel-level UI tests: every registered slot renders, and the panels that carry
-// the settings/explorer/editor flow expose the controls a user needs — in the state
-// they need them.
+// Panel-level UI tests: every registered slot renders, and the saved-host flow
+// exposes the controls a user needs — in the state they need them.
 //
 // This is the layer that had no coverage at all: the coverage tool cannot even see
 // lib/client.js (it is evaluated from a string), and before these tests only the
@@ -55,13 +54,7 @@ test('every slot the client registers renders without throwing and leaks no raw 
     for (const [name, entry] of ui.registered) {
       assert.equal(typeof entry.comp, 'function', `${name}: a component must be registered`)
       ui.resetState() // hook slots are positional; a new family must not inherit the previous one's
-      const tree = await ui.settleComponent(entry.comp, {
-        sessionId: 's-1', path: '/a.txt', tab: { path: '/a.txt' },
-        // Right-pane bodies (explorer/file/link) read the address off the tab info.
-        // This address parses but belongs to no known session, so the link body
-        // renders its "unresolved" explanation instead of throwing.
-        useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://dsh-remote/file/' + encodeURIComponent('/a.txt') } } }),
-      })
+      const tree = await ui.settleComponent(entry.comp, { sessionId: 's-1' })
       const text = ui.text(tree)
       assert.doesNotMatch(text, /\b(settings|file|picker|sidebar|common)\.[a-zA-Z][\w.]*/,
         `${name}: a raw i18n key leaked into the UI — ${text.slice(0, 200)}`)
