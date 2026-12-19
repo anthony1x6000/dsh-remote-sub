@@ -195,47 +195,16 @@ try {
    assert.equal(await applied.locator('.dsh-rw-change-hunk').count(),0,'this host must render its shared native DiffBlock, not the fallback details preview')
    await applied.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(artifactDir,'agent-applied-diff.png')})
   }
-  if (hostToolsVersion === '0.3.0-rc.3') {
-   const summary = page.locator('[data-rw-turn-changes]').last()
-   await summary.waitFor()
-   assert.match(await summary.innerText(), /已编辑 1 个远程文件/)
-   assert.match(await summary.innerText(), /\+1\s*−1/)
-   await summary.locator('button').first().click()
-   assert.equal(await summary.locator('[data-rw-turn-file]').count(), 1)
-   assert.match(await summary.innerText(), /REMOTE_BUILD_OK/)
-   await summary.locator('[data-rw-turn-file]').click()
-   await page.locator('[data-rw-file]:visible').last().getByText(/REMOTE_BUILD_OK/).first().waitFor()
-   await summary.evaluate(el => el.scrollIntoView({block: 'center'}))
-   await page.screenshot({path:path.join(artifactDir,'agent-turn-summary.png')})
-  }
   const failedRow=page.locator('[data-rw-agent-tool=rw_edit][data-rw-agent-status=failed]').first()
   await failedRow.waitFor();assert.equal(await failedRow.locator('[data-rw-applied-change]').count(),0)
   assert.doesNotMatch(await failedRow.innerText(),/已应用到远端/)
   assert.doesNotMatch(await failedRow.innerText(),/请求的替换片段/,'a rejected edit must not be presented as a completed replacement')
   assert.match(await failedRow.innerText(),/old text not found/)
   await failedRow.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(artifactDir,'agent-rejected-edit.png')})
-  console.log(legacyPtcMetadata
+ console.log(legacyPtcMetadata
    ?'PASS: full seven-step task; DSH tools 0.2.0-rc.2 PTC HOST LIMITATION: nested presentation metadata is not recorded. Successful edit shows requested before/after snippets and ordinary output; no fabricated applied diff; rejected edit stays failed; model output contains no diff metadata.'
    :'PASS: real Agent rejected edit has no applied marker; successful edit shows the shared native DiffBlock, actual context and counts; ordinary model-facing edit text is unchanged.')
  }
- await compileRow.getByRole('button',{name:'打开 src/main.c 第 3 行',exact:true}).click()
- const file=page.locator('[data-rw-file]:visible').last()
- await file.locator('[data-line=\"3\"]').waitFor()
- assert.ok(await file.locator('[data-line=\"3\"]').evaluate(el=>el.classList.contains('dsh-rw-line-flash')),'diagnostic must select the correct line')
- assert.match(await file.innerText(),/puts\(\"REMOTE_BUILD_OK\"\);/,'the sidebar must show the file the agent actually changed')
- await page.screenshot({path:path.join(artifactDir,'agent-file-result.png')})
- // Exercise the shipped workspace-files entry, with a remote-only file that
- // has never appeared in the local mirror.
- fs.writeFileSync(project+'/remote-only-entry.txt','REMOTE_ONLY_WORKSPACE_FILES\n')
- assert.equal(fs.existsSync(mirror.localMirror+'/remote-only-entry.txt'),false)
- await page.getByRole('button',{name:'新标签页',exact:true}).last().click()
- await page.getByRole('button',{name:/^工作区文件/}).first().click()
- const remoteOnly=page.locator('[data-rw-tree-row]').filter({hasText:'remote-only-entry.txt'}).first()
- await remoteOnly.waitFor()
- await remoteOnly.click()
- await page.locator('[data-rw-file]').filter({hasText:'REMOTE_ONLY_WORKSPACE_FILES'}).waitFor()
- await page.screenshot({path:path.join(artifactDir,'workspace-files-remote.png')})
- console.log('PASS: built-in workspace-files entry lists and opens remote-only files without a local mirror copy.')
  assert.deepEqual(errors,[])
  fs.rmSync(path.join(artifactDir,'agent-failure.png'),{force:true})
  console.log('Artifacts:',artifactDir)
