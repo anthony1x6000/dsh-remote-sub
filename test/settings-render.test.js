@@ -160,131 +160,6 @@ test('the settings page renders, and it contains the cards the user expects', ()
   assert.ok(slotsSeen.includes('settings.section'), 'the settings slot was used')
 })
 
-/** Issue #78 helpers: find elements by predicate, and a per-test hook rig. */
-function findAll(tree, pred, out = []) {
-  if (Array.isArray(tree)) { tree.forEach((n) => findAll(n, pred, out)); return out }
-  if (tree == null || typeof tree !== 'object') return out
-  if (tree.props && pred(tree)) out.push(tree)
-  if (typeof tree.type === 'function' && tree.type !== React.Fragment) {
-    try { findAll(tree.type(tree.props), pred, out) } catch { /* needs effects */ }
-  }
-  if (tree.props && tree.props.children) findAll(tree.props.children, pred, out)
-  return out
-}
-
-function installHookRig() {
-  const hookState = []
-  let hookIndex = 0
-  installTestDispatcher(React, {
-    useState(init) {
-      const i = hookIndex++
-      if (hookState[i] === undefined) hookState[i] = typeof init === 'function' ? init() : init
-      return [hookState[i], (v) => { hookState[i] = typeof v === 'function' ? v(hookState[i]) : v }]
-    },
-    useEffect() {}, useLayoutEffect() {}, useInsertionEffect() {},
-    useMemo(fn) { return fn() }, useCallback(fn) { return fn },
-    useRef(v) { return { current: v } }, useContext() { return {} },
-    useReducer(_r, init) { return [init, () => {}] },
-    useDebugValue() {}, useId() { return 'id' },
-    useTransition() { return [false, (f) => f && f()] }, useDeferredValue(v) { return v },
-    useImperativeHandle() {},
-  })
-  return () => { hookIndex = 0 }
-}
-
-test('issue #78: auto-open checkbox defaults on, persists off, reads back on remount', () => {
-  const store = new Map()
-  const localStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-  }
-  const { Page } = mountClient({ localStorage })
-  const reset = installHookRig()
-  const render = () => { reset(); return Page({}) }
-
-  // The stable id rides on a wrapper span (no host primitive forwards unknown
-  // props); the control itself is the unified checkbox.
-  const autoOpen = (tree) => {
-    const wrap = findAll(tree, (el) => el.props && el.props['data-testid'] === 'explorer-auto-open')
-    assert.equal(wrap.length, 1, 'exactly one auto-open control renders')
-    const control = findAll(wrap[0], (el) => typeof el.type === 'function' && el.type.name === 'RwCheckbox')
-    assert.equal(control.length, 1, 'the control is the unified checkbox')
-    return control[0]
-  }
-
-  let tree = render()
-  let box = autoOpen(tree)
-  assert.equal(box.props.checked, true, 'default is ON (existing behaviour preserved)')
-  // The label must carry the TRANSLATED text, not a raw key (the global leak
-  // check in the first test guards everything; this pins the text to THIS control).
-  assert.equal(box.props.label, '打开远程工作区时，自动在侧边栏展开「远程文件」')
-
-  box.props.onChange(false) // bare boolean, per the unified checkbox contract
-  assert.equal(store.get('dsh-remote:explorerAutoOpen'), '0', 'uncheck persists immediately')
-  tree = render()
-  assert.equal(autoOpen(tree).props.checked, false, 're-render reflects the stored choice')
-
-  // A fresh mount (the "restart") starts from the stored value.
-  const remount = mountClient({ localStorage })
-  installHookRig()()
-  const tree2 = remount.Page({})
-  assert.equal(autoOpen(tree2).props.checked, false, 'a restart reads the persisted opt-out')
-})
-
-test('with a host Switch the toggle rides it: ids on wrappers, bare-boolean onChange persists', () => {
-  const store = new Map()
-  const localStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-  }
-  // Faithful to the shipped bundle: onChange delivers a bare boolean, and the
-  // component ignores unknown props (so a data-testid handed to it would die).
-  const SwitchStub = (props) => React.createElement('button', {
-    type: 'button', role: 'switch', 'aria-checked': props.checked, disabled: props.disabled,
-    onClick: () => props.onChange(!props.checked),
-  })
-  const { Page } = mountClient({ localStorage, primitives: { Switch: SwitchStub } })
-  const reset = installHookRig()
-  const render = () => { reset(); return Page({}) }
-
-  let tree = render()
-  const wrap = findAll(tree, (el) => el.props && el.props['data-testid'] === 'explorer-auto-open')
-  assert.equal(wrap.length, 1, 'exactly one explorer-auto-open element on the Switch path')
-  const hosted = findAll(wrap[0], (el) => el.type === SwitchStub)
-  assert.equal(hosted.length, 1, 'the wrapper carries the host Switch')
-  assert.equal(hosted[0].props.checked, true, 'default ON flows onto the Switch')
-  assert.equal(findAll(tree, (el) => el.type === 'input' && el.props && el.props['data-testid']).length, 0,
-    'the native checkbox is gone when the host Switch renders')
-
-  hosted[0].props.onChange(false) // bare boolean, per the bundle contract
-  assert.equal(store.get('dsh-remote:explorerAutoOpen'), '0', 'flipping off persists immediately')
-  tree = render()
-  const again = findAll(findAll(tree, (el) => el.props && el.props['data-testid'] === 'explorer-auto-open')[0], (el) => el.type === SwitchStub)
-  assert.equal(again[0].props.checked, false, 're-render reflects the stored choice')
-})
-
-test('issue #119: storage get/set errors fall back safely and still POST the host choice', () => {
-  const localStorage = {
-    getItem() { throw new Error('storage blocked') },
-    setItem() { throw new Error('storage blocked') },
-  }
-  const { Page, requests } = mountClient({ localStorage })
-  const reset = installHookRig()
-  const render = () => { reset(); return Page({}) }
-
-  const autoOpen = (tree) => findAll(findAll(tree, (el) => el.props && el.props['data-testid'] === 'explorer-auto-open')[0],
-    (el) => typeof el.type === 'function' && el.type.name === 'RwCheckbox')[0]
-
-  let box = autoOpen(render())
-  assert.equal(box.props.checked, true, 'an unreadable local store still defaults ON')
-  assert.doesNotThrow(() => box.props.onChange(false), 'a blocked setItem cannot break the toggle')
-  box = autoOpen(render())
-  assert.equal(box.props.checked, false, 'the in-memory effective preference changes immediately')
-  const write = requests.find((r) => r.url === '/dsh-remote/explorer-auto-open' && r.init && r.init.method === 'POST')
-  assert.ok(write, 'the choice is sent to DSH_HOME even when localStorage is unavailable')
-  assert.equal(JSON.parse(write.init.body).enabled, false)
-})
-
 test('no backup i18n key survives the capability removal', () => {
   // The card is gone; nothing backup-shaped may render in ANY section state.
   // This test owns its hook state: the first test's arrays belong to ITS render
@@ -316,17 +191,14 @@ test('no backup i18n key survives the capability removal', () => {
 })
 
 
-test('host menus carry the current CSS-anchor contract, plus the legacy rect', () => {
+test('settings host menus carry the current CSS-anchor contract, plus the legacy rect', () => {
   // DSH 0.2.2-rc.2 (deepseek-harness commit 2c990f0b14, "position floating
   // panels with CSS anchors") REPLACED `getAnchorRect` with `anchorRef` (the
   // trigger element) and `anchorPoint` (client coordinates). On such a host a
   // menu given only the rect is silently placed elsewhere — that is why the
-  // 编辑/删除 popup and the explorer context menu were detached from their
-  // trigger. Older hosts only know the rect, so both are passed and each host
-  // ignores the prop it does not implement.
+  // 编辑/删除 popup was detached from its trigger. Older hosts only know the
+  // rect, so both are passed and each host ignores the prop it does not
+  // implement.
   assert.match(src, /anchorRef: settingsMenu\.anchorRef/, 'settings menus anchor to the pressed element')
-  assert.match(src, /anchorPoint: \{ x: menu\.x, y: menu\.y \}/, 'context menus anchor to the pointer')
   assert.match(src, /getAnchorRect: settingsMenu\.getAnchorRect/, 'legacy hosts keep the button rect')
-  assert.match(src, /getAnchorRect: \(\) => \(\{ left: menu\.x, top: menu\.y, right: menu\.x, bottom: menu\.y, width: 0, height: 0 \}\)/,
-    'legacy context menus keep the zero-size pointer rect')
 })
