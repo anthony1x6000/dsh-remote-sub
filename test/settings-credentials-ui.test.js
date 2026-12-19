@@ -94,7 +94,7 @@ function mountClient() {
   }
   const requireStub = (id) => {
     if (id === 'react') return React
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { relativeTime: () => ({ unit: 'now', n: 0 }) }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
     throw new Error('unexpected require: ' + id)
   }
   const run = new Function(

@@ -97,70 +97,7 @@ export function mountClient(opts = {}) {
   const requireStub = (id) => {
     if (id === 'react') return React
     if (id === '@deepseek-ai/dsh-client-ui-primitives') {
-      // The real package ships MarkdownText (used for remote .md rendering, issue
-      // #74); the stub renders text inside a marker element so tests can tell a
-      // rendered doc from a raw source wall.
-      //
-      // The stub is a `React.memo` wrapper ON PURPOSE: that is exactly what the
-      // host exports (typeof 'object', $$typeof Symbol(react.memo)). A plain
-      // function stub made the suite blind to a `typeof === 'function'` guard that
-      // dropped the memo object and degraded every remote .md to its raw source
-      // (issue #101) — keep the shape faithful, or the regression goes unnoticed.
-      // `strictMarkdownText` makes the stub behave like the REAL host renderer,
-      // which dereferences `labels.code.*` / `labels.footnotes` without a guard
-      // while rendering a fenced code block or a footnote. A pane that forgets
-      // `labels` therefore throws here exactly as it does in the browser.
-      // `hostMarkdownImages` makes the stub resolve illustrations the way the
-      // REAL renderer does (primitives `imageSource`): absolute HTTP(S) as
-      // authored, everything else through the owner's `pathImages` vocabulary,
-      // and a miss renders the ALT TEXT (never a broken <img>). Without this
-      // mode the suite cannot tell "the pane passed no vocabulary" from "the
-      // document had no figures" — a remote .md silently degrading to captions.
-      const renderMarkdownWithImages = (props) => {
-        const resolveImage = (raw) => {
-          const value = String(raw).trim()
-          if (/^https?:\/\//i.test(value)) return value
-          const resolved = typeof props.pathImages?.resolve === 'function' ? props.pathImages.resolve(value) : undefined
-          if (typeof resolved !== 'string' || resolved === '') return undefined
-          try {
-            const protocol = new URL(resolved).protocol
-            return protocol === 'http:' || protocol === 'https:' || protocol === 'data:' || protocol === 'blob:' ? resolved : undefined
-          } catch { return undefined }
-        }
-        const children = []
-        const pattern = /!\[([^\]]*)\]\(\s*(?:<([^<>]*)>|([^\s()]+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g
-        let last = 0, index = 0, match
-        while ((match = pattern.exec(props.text)) !== null) {
-          if (match.index > last) children.push(props.text.slice(last, match.index))
-          const alt = match[1] || ''
-          const src = resolveImage(match[2] !== undefined ? match[2] : match[3])
-          children.push(src
-            ? React.createElement('img', { key: 'img' + (index++), className: 'md-image', src, alt })
-            : React.createElement('span', { key: 'alt' + (index++), className: 'md-image-alt' }, alt))
-          last = pattern.lastIndex
-        }
-        if (last < props.text.length) children.push(props.text.slice(last))
-        return React.createElement('div', { className: 'md-stub' }, children)
-      }
-
-      const MarkdownText = React.memo(opts.strictMarkdownText
-        ? (props) => {
-            const code = props.labels.code
-            void code.copyLabel
-            void code.copiedLabel
-            void code.toolbarLabels.codeLabel
-            void props.labels.footnotes
-            return opts.hostMarkdownImages
-              ? renderMarkdownWithImages(props)
-              : React.createElement('div', { className: 'md-stub' }, props.text)
-          }
-        : opts.hostMarkdownImages
-          ? (props) => renderMarkdownWithImages(props)
-          : (props) => React.createElement('div', { className: 'md-stub' }, props.text))
-      const stub = {
-        relativeTime: () => ({ unit: 'now', n: 0 }),
-        MarkdownText,
-      }
+      const stub = {}
       // Optional host Menu face (opt-in, so every other interaction test keeps
       // exercising the no-primitive fallbacks). Shape is faithful to the bundle
       // contract: it renders `anchor` and, while open, one menuitem button per
@@ -212,16 +149,6 @@ export function mountClient(opts = {}) {
             : null)
         }
       }
-      // Optional host code-highlighter face (issue #104): faithful to the
-      // bundle contract — useCodeHighlighter(lang) returns highlight(text) →
-      // per-line [{text, style:{color}}], or a fn yielding null for unknown
-      // grammars. Every token gets one recognizable color for assertions.
-      if (opts.withCodeHighlighter) {
-        stub.languageForPath = (p) => (/\.(c|js|py)$/i.test(String(p || '')) ? 'mocklang' : undefined)
-        stub.useCodeHighlighter = (lang) => (code) => (lang
-          ? String(code).split('\n').map((line) => [{ text: line, style: { color: 'rgb(9,9,9)' } }])
-          : null)
-      }
       return stub
     }
     throw new Error('unexpected require: ' + id)
@@ -236,9 +163,8 @@ export function mountClient(opts = {}) {
 
   const mod = loaded.factory(requireStub)
   const registered = new Map()
-  // Right-pane bodies share ONE slot name, so key by `key` when it exists.
+  // Keyed slot bodies share one slot name, so key them by `decl.key` for tests.
   const bodies = new Map()
-  const tabTypes = new Map()
   const ctx = {
     get(name) {
       if (name === 'locale') return { register: () => {}, bind: () => (k) => k }
@@ -248,17 +174,11 @@ export function mountClient(opts = {}) {
           register: (decl, comp) => {
             registered.set(decl && decl.name, { decl, comp })
             bodies.set((decl && (decl.key || decl.name)) || '', comp)
-            // Tab bodies share one slot name and are distinguished by `key`.
+            // Expose keyed slot components under `key:<key>` as well.
             if (decl && decl.key) registered.set('key:' + decl.key, { decl, comp })
             return () => {}
           },
           get: () => [],
-        }
-      }
-      if (name === 'sidebarRightTabs') {
-        return {
-          register: (type) => { tabTypes.set(type.kind || type.id, type); return () => tabTypes.delete(type.kind || type.id) },
-          get: (kind) => tabTypes.get(kind),
         }
       }
       if (name === 'sessions') return (opts.services || {}).sessions || { list: { getSnapshot: () => ({ byId: {} }) } }
@@ -355,14 +275,12 @@ export function mountClient(opts = {}) {
       if (!entry) throw new Error(`slot ${slotName} is not registered (have: ${[...registered.keys()].join(', ')})`)
       return entry.comp
     },
-    /** Body registered under a right-pane key (e.g. 'dsh-remote/file'). */
+    /** Slot body registered under a name or key (e.g. 'rw_exec'). */
     body(key) {
       const comp = bodies.get(key)
       if (!comp) throw new Error(`body ${key} is not registered (have: ${[...bodies.keys()].filter(Boolean).join(', ')})`)
       return comp
     },
-    /** The native tab types captured from the sidebarRightTabs registry. */
-    tabTypes,
     /** Render a slot component and settle its effects. */
     settle(slotName = 'settings.section') { return settleFor(this.component(slotName)) },
     /** Render an arbitrary function component. */

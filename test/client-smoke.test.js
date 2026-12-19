@@ -39,9 +39,6 @@ function makeClientCtx() {
         }
       }
       if (name === 'sessions') return { list: { getSnapshot: () => ({ byId: {} }) } }
-      if (name === 'betterSidebar') return undefined
-      if (name === 'sidebarRightTabs') return undefined
-      if (name === 'directoryPicker') return undefined
       if (name === 'connection') return { send: async () => ({}) }
       return undefined
     },
@@ -73,7 +70,7 @@ test('lib/client.js registers through the module loader and its apply() runs', (
   }
   const requireStub = (id) => {
     if (id === 'react') return React
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { relativeTime: () => ({ unit: 'now', n: 0 }) }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
     throw new Error('unexpected require: ' + id)
   }
   // Execute the classic script with the sandboxed globals in scope.

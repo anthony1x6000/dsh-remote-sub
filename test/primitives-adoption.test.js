@@ -86,7 +86,6 @@ function mountClient({ withModal }) {
     if (id === 'react-dom') throw new Error('unexpected require: react-dom')
     if (id === '@deepseek-ai/dsh-client-ui-primitives') {
       return {
-        relativeTime: () => ({ unit: 'now', n: 0 }),
         ...(withModal ? { Modal: ModalStub } : {}),
       }
     }
