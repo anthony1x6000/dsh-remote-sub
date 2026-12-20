@@ -3,6 +3,12 @@
 All notable changes to **dsh-remote**.
 
 ## Unreleased
+### 新增 `rw_mount`：经 tailcat 的单向目录挂载（编排机 → 远端）
+
+- 新增第 23 个模型工具 `rw_mount`：`action="mount"` 把**编排机本地目录**通过 `tailcat serve --json --allow=<远端 nodekey> --files=<dir>:rw files` 共享给远端机器，远端用 sshfs 经私有 `ProxyCommand` 脚本挂载到指定绝对目录；`readOnly: true` 时服务端以 `:ro` 暴露。
+- 方向固定为本地 → 远端，反向挂载（远端目录到编排机）明确拒绝，并引导 Agent 使用专用远程工具 `rw_read_file` / `rw_write_file` / `rw_exec` 等操作远端文件。`action="unmount"` 停止本机服务并卸载并清理远端私有目录；`action="status"` 探测挂载点状态，`action="list"` 列出全部挂载。
+- 远端客户端 `nodekey` 通过已有的远端 tailcat 客户端密钥获得（未配置时 `tailcat genkey --client` 幂等创建），可用 `mountRemoteKey` / `mountRemoteBinary` 配置。远端缺少 `sshfs` 时脚本尝试无 root 的 `apt-get download sshfs` + `dpkg-deb -x` 到 `$HOME/.cache/dsh-remote/sshfs`，仍不可用则返回明确错误。
+- 生成的 tailcat 地址只保存在进程内存和远端 mode-700 私有目录的 `proxy.sh` 中，不会出现在工具输出、状态、列表、审计日志、错误或机器记录里；插件关闭时停止所有本机服务并尽力远端卸载。本地 session 的 bootstrap 工具集现在包含 `rw_mount`；测试覆盖、中英文 README、参考文档与官网文案已更新。
 ### 会话级 tailcat 隧道（按需启动、agent 结束即停止）
 
 - 新增 `tailcatSession` / `tailcatSessionRemoteBinary` / `tailcatSessionMaxRuntimeSec` 配置与机器字段。首次会话绑定远程工具调用时，通过正常 SSH 通道在远端 user systemd 管理器启动受 `RuntimeMaxSec` 限制的 tailcat 服务，本机 tailcat 生成并读取客户端密钥，服务只允许该 `nodekey`；读取生成的地址后，会话连接用隔离的 OpenSSH 参数（`-F /dev/null`、BatchMode、无认证方式、独立 known_hosts、`ProxyCommand=tailcat`）拨号。

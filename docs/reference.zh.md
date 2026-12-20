@@ -52,7 +52,7 @@ DSH 的 Web 界面刻意只监听 `127.0.0.1`（CLI 为安全拒绝 `--host 0.0.
 
 ### 日常开发主路径
 
-- **22 个模型工具**（便于复制/检索）：`rw_environment`、`rw_info`、`rw_connect`、`rw_machines`、`rw_pick_workspace`、`rw_list_dir`、`rw_stat`、`rw_read_file`、`rw_write_file`、`rw_edit`、`rw_append`、`rw_mkdir`、`rw_remove`、`rw_move`、`rw_exec`、`rw_search`、`rw_download`、`rw_upload`、`rw_sync`、`rw_push`、`rw_tailcat`、`rw_disconnect`。
+- **23 个模型工具**（便于复制/检索）：`rw_environment`、`rw_info`、`rw_connect`、`rw_machines`、`rw_pick_workspace`、`rw_list_dir`、`rw_stat`、`rw_read_file`、`rw_write_file`、`rw_edit`、`rw_append`、`rw_mkdir`、`rw_remove`、`rw_move`、`rw_exec`、`rw_search`、`rw_download`、`rw_upload`、`rw_sync`、`rw_push`、`rw_tailcat`、`rw_mount`、`rw_disconnect`。
 - **会话级远程上下文**：只有会话 cwd 位于远程镜像中时才注入 `rw_*` 远程上下文；普通本地会话不受影响，继续使用宿主原生工具与编辑器。`localTools` 控制本地会话可见的配置类工具。
 - **搜索与读取**：`rw_search` 通过 SSH 搜索远端名称或内容，带超时、扫描条数、忽略目录和部分结果标记。`rw_read_file` / `rw_list_dir` / `rw_stat` 直接读远端；宿主原生文件预览、工作区列表与 `file:line` 链接也按会话绑定读取远端。
 - **Agent 改动与诊断**：成功的 `rw_write_file` / `rw_edit` / `rw_append` 在工具卡展示已应用 diff、增删行数和路径；大文件、二进制或缺少基线时说明预览范围。命令卡展示实际退出码、耗时、构建输出和可点击的编译诊断，点击后通过宿主原生文件预览打开远端位置。DSH 0.2.0-rc.2 的 PTC 子调用不持久化 `presentationMeta`，编辑卡仅显示请求的替换片段而不标记完整已应用 diff；0.2.0 原生调用及 0.2.1-rc.5 / 0.2.2-rc.1 原生与 PTC 调用支持完整改动展示。
@@ -68,7 +68,7 @@ DSH 的 Web 界面刻意只监听 `127.0.0.1`（CLI 为安全拒绝 `--host 0.0.
 - **数据跟随 Harness 根目录** —— 机器清单与镜像在 `$DSH_HOME/remote-workspaces`；0.6 之前的数据首次启动自动迁移。
 - **`~/.ssh/config` 是连接四字段的唯一来源**（`0.8.50+`，issue #50）—— 保存机器时把 主机/用户/端口/私钥 写入 `~/.ssh/config` 的受管块（`# dsh-remote: managed` 标记，只动自己的块；你手写的同名 Host 块绝不覆盖，会提示冲突）。之后**改这个文件立即生效**：任何 Host 块点名的主机（含字面 IP），连接都按文件解析（裸 `Host *` 是通用默认，不算点名）；机器记录里的副本只做兜底，插件自己的状态（最近工作区/延迟等）仍存注册表。
 - **SSH 传输与凭据** —— `native` 后端使用内置 ssh2，`openssh` 后端驱动本机 `ssh` 以支持 GSSAPI/Kerberos、`ProxyCommand` 等；跳板机可多级串联，`hostKeyMode` 校验主机密钥，密码默认存于本机加密凭据存储，写入失败按 `credentialFallback` 拒绝降级明文。
-- **tailcat 传输** —— 设置 `tailcatAddress` 后通过 `tailcat` CLI 作为 `ProxyCommand` 拨号，SSH/SFTP 与认证不变。开启 `tailcatSession` 后，本会话第一次远程调用会在正常 SSH 通道上启动受 `RuntimeMaxSec` 限制的远端 tailcat 服务（默认 24 小时），读取生成的地址并以隔离参数拨号；隧道在轮次和 agent 空闲期间持续存在，可用 `rw_tailcat(action="status"|"renew", seconds=...)` 查看或延长至多 10 年，到期前约 1 小时提醒持有者询问是否续期；仅当最后一个使用者显式 `rw_disconnect` 或插件关闭时停止。地址只在内存中，静态 `tailcatAddress` 优先。
+- **tailcat 传输** —— 设置 `tailcatAddress` 后通过 `tailcat` CLI 作为 `ProxyCommand` 拨号，SSH/SFTP 与认证不变。开启 `tailcatSession` 后，本会话第一次远程调用会在正常 SSH 通道上启动受 `RuntimeMaxSec` 限制的远端 tailcat 服务（默认 24 小时），读取生成的地址并以隔离参数拨号；隧道在轮次和 agent 空闲期间持续存在，可用 `rw_tailcat(action="status"|"renew", seconds=...)` 查看或延长至多 10 年，到期前约 1 小时提醒持有者询问是否续期；仅当最后一个使用者显式 `rw_disconnect` 或插件关闭时停止。地址只在内存中，静态 `tailcatAddress` 优先。`rw_mount` 提供经 tailcat + sshfs 的单向目录挂载：`action="mount"` 把编排机本地目录共享给远端机器（`readOnly: true` 只读），`action="unmount"` 卸载，`action="status"`/`action="list"` 查看；反向挂载（远端 → 本地）不允许，请用专用远程工具操作远端文件。
 - **不改动 `dsh-workspace` 官方代码** —— 全部作为普通插件实现。
 
 ## 1.0.1 升级修复
@@ -221,6 +221,8 @@ scripts/dev-run.sh --status    # 是否在运行
 | `tailcatSession` | bool | `false` | 会话级 tailcat 隧道：第一次远程调用通过正常 SSH 启动受 `RuntimeMaxSec` 限制的远端 tailcat 服务并拨号；隧道默认持续 24 小时（跨轮次/空闲保持，可 `rw_tailcat(action="renew")` 续期，到期前约 1 小时提醒持有者）；仅显式 `rw_disconnect` 释放最后一个持有者或插件关闭时停止。生成地址只保存在内存，静态 `tailcatAddress` 优先 |
 | `tailcatSessionRemoteBinary` | string | `''` | 会话隧道远端使用的 `tailcat` 路径（留空=`$HOME/.local/bin/tailcat`） |
 | `tailcatSessionMaxRuntimeSec` | int | `86400` | 远端会话 unit 的初始硬性最长运行时间（`RuntimeMaxSec`，1-86400 秒，默认 24 小时；续期最长 10 年） |
+| `mountRemoteBinary` | string | `''` | `rw_mount` 在远端使用的 `tailcat` 路径（留空=`$HOME/.local/bin/tailcat`） |
+| `mountRemoteKey` | string | `client-default` | `rw_mount` 在远端用于认证编排机挂载服务的 tailcat 客户端密钥名（留空=`client-default`） |
 | `tailcatSessionWarningLeadSec` | int | `3600` | 会话隧道到期前多少秒向持有者发送续期提醒（默认 3600；短生命周期时夹到寿命的一半） |
 | `proxy` | object | — | 跳板机：`{ host, port?, username?, password?, privateKeyPath? }`；语义是「在跳板机上连目标 host:port」，所以也能用来连跳板机上 docker 容器的 sshd（见「常见问题」里的 issue #56） |
 | `autoPush` | bool | `false` | 镜像内文件被编辑后自动推回远端（watcher，带防抖） |
@@ -236,7 +238,7 @@ scripts/dev-run.sh --status    # 是否在运行
 | `updateMode` | string | `auto` | 自更新模式：`auto`=加载、切换到自动时立即检查，此后默认每 30 分钟检查并自动应用、`manual`=仅在手动检查时查、`off`=完全不查。**0.8.27 起默认 `auto`**——之所以现在才安全，是因为 0.8.24 补上了宿主半热切换 |
 | `updateCheckIntervalMs` | int | 1800000（30 分钟） | `auto` 模式检查 npm 的间隔（下限 60000） |
 | `updateAutoReload` | bool | `true` | 更新落地后自动热切换宿主半；`false` 则留到下次启动，设置页会显示 `pendingReload` |
-| `localTools` | string | `bootstrap` | 本地 session（cwd 不在远程镜像里）暴露哪些 `rw_*` 工具（issue #63）：`bootstrap`=只暴露配置闭环 `rw_machines`/`rw_connect`/`rw_pick_workspace` 与续期工具 `rw_tailcat`（其余 18 个在本地 session 必然报 "this session is LOCAL"，默认不占 schema）；`none`=完全不暴露 `rw_*`（远程配置只能走设置页）；`all`=旧的 full 暴露。远程 session（cwd 在镜像里）不受影响，始终全量；非法值按 `bootstrap` 处理 |
+| `localTools` | string | `bootstrap` | 本地 session（cwd 不在远程镜像里）暴露哪些 `rw_*` 工具（issue #63）：`bootstrap`=只暴露配置闭环 `rw_machines`/`rw_connect`/`rw_pick_workspace`、续期工具 `rw_tailcat` 与挂载工具 `rw_mount`（其余 18 个在本地 session 必然报 "this session is LOCAL"，默认不占 schema）；`none`=完全不暴露 `rw_*`（远程配置只能走设置页）；`all`=旧的 full 暴露。远程 session（cwd 在镜像里）不受影响，始终全量；非法值按 `bootstrap` 处理 |
 | `remoteUserSkillDirs` | string[] | `['.dsh/skills', '.agents/skills']` | 额外发现 SSH 登录用户 HOME 下的用户级技能（issue #349）：相对路径只在该 HOME 内解析，绝对路径属于显式 opt-in；`[]` 关闭 HOME 级发现。非法 HOME 或 `/` 只跳过该机器的用户根，不扫描无关目录 |
 | `persistentPowerShell` | bool | `false` | Windows 远端使用持久 PowerShell runspace（issue #352）：跨 `rw_exec` 保留 cwd、环境变量和已加载模块，命令经 Base64 结果帧返回，超时/取消/关闭会回收 worker。需远端有 `pwsh`；`false` 保持现有 Git Bash/原生路径 |
 | `remoteSandbox` | string | `inherit` | 远程操作套用哪套 sandbox 语义（0.8.54+）：`inherit`=读取本机 `ctx.sandboxPolicy` 已解析的模式（read-only 拒远端写入/命令，workspace-write 把远端写入围在 workspace 根内，danger-full-access 全放行）；`off`=不设围栏（旧行为）；也可显式写某一模式。**这是遏制不是安全边界**，硬边界请在远端一侧做 |
