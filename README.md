@@ -12,7 +12,7 @@
 
 ![选择远程目录并创建远程工作区](https://raw.githubusercontent.com/flymysql/dsh-remote/main/docs/shots/workspace-picker-browse.png)
 
-在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中，把 SSH 主机变成远程工作区：按机器管理连接与凭据，选择远程目录后，Agent 通过 22 个 `rw_*` 工具经 SSH/SFTP 读写文件、搜索、同步镜像和执行命令。每个工作区独立绑定主机，可同时在不同机器上工作；插件本身只提供连接、工作区、Agent 工具与宿主集成，不再内置文件编辑、搜索、Git 或终端工作台。
+在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中，把 SSH 主机变成远程工作区：按机器管理连接与凭据，选择远程目录后，Agent 通过 23 个 `rw_*` 工具经 SSH/SFTP 读写文件、搜索、同步镜像和执行命令。每个工作区独立绑定主机，可同时在不同机器上工作；插件本身只提供连接、工作区、Agent 工具与宿主集成，不再内置文件编辑、搜索、Git 或终端工作台。
 
 ## 安装
 
@@ -69,6 +69,8 @@ Agent 的 `rw_search` 通过 SSH 递归搜索远端文件名、目录名或内�
 ### 可选的 tailcat 传输
 
 机器可以不直接连 SSH 端口，而是通过 [tailcat](https://github.com/tailscale/tailcat) 拨号：它借助 Tailscale 的 WireGuard 数据面承载 SSH，不需要 Tailscale 控制面。在远端运行 `tailcat serve <ssh-port>`，然后在 设置 → 远程工作区 的机器里填入它的 `tc...` 地址（可选再填 tailcat 密钥或可执行文件路径）。该机器会自动切到系统 OpenSSH 后端，并用 `tailcat` 作为 `ProxyCommand`；凭据、主机密钥和 SFTP 都保持不变。tailcat 是需要自行安装的外部 CLI（请固定版本——它的接口不稳定），地址本身是凭据：请保密，并优先使用已保存的服务器密钥配合 `--allow`。
+
+**`rw_mount` 单向目录挂载**：`rw_mount(action="mount", source=<本机目录>, target=<远端绝对目录>)` 通过 tailcat 让远端机器用 sshfs 挂载编排机上的一个本地目录。方向固定为本地 → 远端：编排机启动 `tailcat serve --json --files=<dir>:rw files`（`readOnly: true` 用 `:ro`），只允许远端机器的客户端 `nodekey`，远端通过私有的 `ProxyCommand` 脚本拨号挂载；地址只保留在进程内存和远端私有目录中，不会出现在工具输出、状态、列表、审计日志或错误里。远端没有 `sshfs` 时会尝试无 root 下载并解包，仍不可用则给出明确错误。反向挂载（远端目录挂到编排机）明确不允许，需要操作远端文件时使用 `rw_read_file` / `rw_write_file` / `rw_exec` 等专用远程工具调用。`rw_mount(action="unmount", target=...)` 停止本机服务并卸载，`rw_mount(action="status")` 探测挂载状态，`rw_mount(action="list")` 列出全部挂载；本地会话也可用 `machineId` 直接挂载。相关配置：`mountRemoteBinary`、`mountRemoteKey`。
 
 也可以开启**会话级 tailcat 隧道**（`tailcatSession`，按机器或全局配置）：不用预先在远端运行服务或保存地址。本会话第一次远程工具调用会先走正常 SSH 通道，在该机器的用户 systemd 管理器里启动一个受 `RuntimeMaxSec` 限制的 tailcat 服务（本机 `tailcat` 生成/读取客户端公钥并作为唯一允许的 `nodekey`），读回它生成的地址，然后会话连接改用隔离参数的 OpenSSH `ProxyCommand` 拨号。隧道默认持续 24 小时，跨轮次与 agent 空闲保持，可用 `rw_tailcat(action="status"|"renew", seconds=...)` 查看或续期（最长 10 年）；到期前约 1 小时提醒持有者询问是否续期，仅当最后一个使用者显式 `rw_disconnect` 或插件关闭时停止远端 unit。生成的地址只保存在进程内存，不写入机器记录、状态、机器列表、审计日志、工具结果或错误；配置了静态 `tailcatAddress` 时静态地址优先，不会启动会话隧道。远端 tailcat 默认 `$HOME/.local/bin/tailcat`，可用 `tailcatSessionRemoteBinary` 指定。
 

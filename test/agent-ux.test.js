@@ -97,7 +97,7 @@ test('firstUseRemoteGuide asks for a username only when the machine has none', (
 test('localSessionGuide gives the bootstrap steps in exact order', () => {
   const guide = localSessionGuide()
   assert.ok(guide.startsWith('LOCAL session — first steps for remote work:'))
-  assert.ok(guide.includes('A local session only exposes the bootstrap rw_* tools (rw_machines, rw_connect, rw_pick_workspace, rw_tailcat).'))
+  assert.ok(guide.includes('A local session only exposes the bootstrap rw_* tools (rw_machines, rw_connect, rw_pick_workspace, rw_tailcat, rw_mount).'))
   assert.ok(guide.includes('rw_exec, rw_sync and the other remote rw_* tools are hidden until you open a new session on the local mirror.'))
   assert.ok(guide.includes('Open a new session rather than running rw_* helpers via bash.'))
   assert.ok(guide.includes('1. Call the rw_machines tool to list machines (not a shell command).'))

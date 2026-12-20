@@ -25,7 +25,7 @@ const LEGACY_CONFIG = {
 test('legacy config keys from removed features are ignored at boot', async () => {
   const host = await createHost({ config: LEGACY_CONFIG })
   try {
-    assert.equal(host.tools.size, 22, 'the reduced tool surface still registers')
+    assert.equal(host.tools.size, 23, 'the reduced tool surface still registers')
     assert.ok(host.routes.has('/dsh-remote/status'), 'the plugin booted its routes')
     for (const gone of ['/dsh-remote/telemetry', '/dsh-remote/web-attach']) {
       assert.equal(host.routes.has(gone), false, `${gone} stays removed even when its old config key is present`)
