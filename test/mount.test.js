@@ -181,13 +181,15 @@ test('status script probes mountpoint and reports machine-readable state', () =>
 
 function fakeManager(overrides = {}) {
   const calls = []
+  const stateOverrides = overrides.state || {}
+  const { state: _state, ...adapters } = overrides
   const state = {
     remotePubKey: PUBKEY,
     remoteMount: true,
-    remoteMountResult: { code: 0, stdout: 'mounted /srv/mnt\n', stderr: '' },
-    remoteUnmountResult: { code: 0, stdout: '', stderr: '' },
     spawnError: null,
+    ...stateOverrides,
   }
+  const targetOf = (command) => (command.includes('/srv/mnt2') ? '/srv/mnt2' : '/srv/mnt')
   const spawned = []
   let nonceCount = 0
   const manager = createMountManager({
@@ -206,16 +208,27 @@ function fakeManager(overrides = {}) {
     runRemote: async (command, meta) => {
       calls.push({ kind: 'remote', command, meta })
       if (command.includes('printpub')) return { code: 0, stdout: PUBKEY + '\n', stderr: '' }
-      if (command.includes('sshfs') || command.includes('proxy.sh')) return { ...state.remoteMountResult }
-      if (command.includes('fusermount3')) return { ...state.remoteUnmountResult }
-      if (command.includes('mountpoint')) return { code: 0, stdout: state.remoteMount ? 'mounted /srv/mnt\n' : 'not-mounted /srv/mnt\n', stderr: '' }
+      if (command.includes('sshfs') || command.includes('proxy.sh')) {
+        return stateOverrides.remoteMountResult
+          ? { ...stateOverrides.remoteMountResult }
+          : { code: 0, stdout: `mounted ${targetOf(command)}\n`, stderr: '' }
+      }
+      if (command.includes('fusermount3')) {
+        return stateOverrides.remoteUnmountResult
+          ? { ...stateOverrides.remoteUnmountResult }
+          : { code: 0, stdout: `unmounted ${targetOf(command)}\n`, stderr: '' }
+      }
+      if (command.includes('mountpoint')) {
+        const tgt = targetOf(command)
+        return { code: 0, stdout: `${state.remoteMount ? 'mounted' : 'not-mounted'} ${tgt}\n`, stderr: '' }
+      }
       return { code: 0, stdout: '', stderr: '' }
     },
     localSourceExists: () => true,
     localSourceIsDir: () => true,
     expandSource: (p) => p,
     nonce: () => (nonceCount++ === 0 ? 'n0nce' : `n0nce${nonceCount}`),
-    ...overrides,
+    ...adapters,
   })
   return { manager, calls, state, spawned }
 }
@@ -298,10 +311,8 @@ test('unmount stops the local server and runs the remote unmount script', async 
 })
 
 test('mount failure kills the local server and cleans the remote proxy dir', async () => {
-  const { manager, calls } = fakeManager()
-  manager.list()
   // First attempt fails when the remote mount reports failure.
-  const failed = fakeManager({ remoteMountResult: { code: 1, stdout: '', stderr: 'sshfs: mount failed' } })
+  const failed = fakeManager({ state: { remoteMountResult: { code: 1, stdout: '', stderr: 'sshfs: mount failed' } } })
   await assert.rejects(failed.manager.mount({ machineKey: 'm-1', label: 'ally', source: '/srv/data', target: '/srv/mnt' }), /mount/i)
   assert.equal(failed.manager.list().length, 0, 'no mount record after a failed mount')
   const unmountCall = failed.calls.filter((c) => c.kind === 'remote').find((c) => c.command.includes('unmounted /srv/mnt'))
@@ -311,7 +322,7 @@ test('mount failure kills the local server and cleans the remote proxy dir', asy
 })
 
 test('sshfs bootstrap failure surfaces a clear actionable error and cleans up', async () => {
-  const { manager, calls } = fakeManager({ remoteMountResult: { code: 127, stdout: '', stderr: 'sshfs is not available on the remote machine; install sshfs or make apt-get download sshfs work' } })
+  const { manager, calls } = fakeManager({ state: { remoteMountResult: { code: 127, stdout: '', stderr: 'sshfs is not available on the remote machine; install sshfs or make apt-get download sshfs work' } } })
   await assert.rejects(manager.mount({ machineKey: 'm-1', label: 'ally', source: '/srv/data', target: '/srv/mnt' }), /sshfs is not available/i)
   assert.equal(calls.some((c) => c.kind === 'remote' && c.command.includes('unmounted /srv/mnt')), true)
 })
