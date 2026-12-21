@@ -227,7 +227,7 @@ test('rw_mount is a bootstrap tool visible to a LOCAL session', { skip: POSIX_ON
   const guide = localSessionGuide()
   assert.match(guide, /rw_mount/)
   assert.match(guide, /one-way/)
-  assert.match(guide, /reverse mount is not allowed/)
+  assert.match(guide, /direction="pull"/)
 })
 
 test('rw_mount obeys the remote sandbox: read-only denies, workspace-write allows, danger allows', { skip: POSIX_ONLY }, async (t) => {
