@@ -147,6 +147,18 @@ test('remote mount script bootstraps sshfs when it is absent and refuses clearly
   assert.match(script, /install sshfs|apt-get download sshfs/)
 })
 
+test('remote mount script installs sshfs with the available package manager, never prompting', () => {
+  const { script } = buildRemoteMountScript({ nonce: 'n1', target: '/srv/mnt', address: ADDRESS })
+  assert.match(script, /sudo -n true/)
+  assert.match(script, /apt-get install -y sshfs/)
+  assert.match(script, /dnf install -y fuse-sshfs/)
+  assert.match(script, /apk add sshfs/)
+  assert.match(script, /pacman -S --noconfirm sshfs/)
+  assert.match(script, /zypper -n install sshfs/)
+  assert.doesNotMatch(script, /sudo (?!-n)/, 'sudo must never prompt for a password')
+  assert.ok(script.indexOf('install_sshfs') < script.indexOf('apt-get download sshfs'), 'real install runs before the download fallback')
+})
+
 test('remote mount script rejects a missing address with a builder error', () => {
   assert.throws(() => buildRemoteMountScript({ nonce: 'n1', target: '/srv/mnt', address: '' }), /address/)
 })
