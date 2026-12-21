@@ -2,9 +2,8 @@
 //
 // Direction is fixed by construction: the ORCHESTRATOR (this machine) serves a
 // local directory over a tailcat SFTP endpoint and the REMOTE machine mounts
-// it with sshfs. The reverse (remote directory served to a local target) is not
-// a mount at all — the agent has to use rw_read_file / rw_write_file / rw_exec
-// instead. These pure builders and the lifecycle manager are pinned here; the
+// it with sshfs. The reverse (pull) serves a remote directory over tailcat and
+// mounts it locally with user-space sshfs; see mount-pull.test.js. These pure builders and the lifecycle manager are pinned here; the
 // host/tool wiring is exercised through lib/main.js in mount-tool.test.js.
 
 import { test } from 'node:test'
