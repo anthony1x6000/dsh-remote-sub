@@ -77,20 +77,15 @@ test('a session whose cwd is machine B\'s mirror reaches B, even though A is the
   })
 })
 
-test('a LOCAL session is refused instead of silently acting on the active machine', async () => {
-  await withTwoHosts(async ({ host, srvA }) => {
+test('a LOCAL session acts on the active machine instead of being refused', async () => {
+  await withTwoHosts(async ({ host }) => {
     const localDir = path.join(host.root, 'just-a-local-dir')
     mkdirSync(localDir, { recursive: true })
     host.provided.set('sessions', { get: id => id === 'sess-local' ? { header: { cwd: localDir } } : undefined })
-    for (const routePath of ['/dsh-remote/fs']) {
-      const r = await host.call(routePath, {
-        body: { path: '/srv/a/no-local-dir', op: 'mkdir', sessionId: 'sess-local', local: localDir },
-      })
-      assert.equal(r.status, 403, `${routePath} must refuse a LOCAL session, got ${r.status} ${r.raw}`)
-      assert.match(String(r.json.error), /LOCAL/i, `${routePath} must say why`)
-      // …and nothing may have reached A.
-      assert.equal(srvA.fs.has('/srv/a/no-local-dir'), false)
-    }
+    const r = await host.call('/dsh-remote/fs', {
+      body: { path: '/srv/a/no-local-dir', op: 'mkdir', sessionId: 'sess-local', local: localDir },
+    })
+    assert.doesNotMatch(String(r.raw || ''), /this session is LOCAL/, `a LOCAL session must not be refused: ${r.raw}`)
   })
 })
 

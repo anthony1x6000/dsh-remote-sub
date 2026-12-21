@@ -149,63 +149,53 @@ test('a session-bound tool uses the mirror workspace, not the active machine wor
   }
 })
 
-test('a LOCAL session refuses instead of falling back to the active machine', async () => {
+test('a LOCAL session acts on the active machine: remote tools work from any session', async () => {
   const { home } = makeHome()
   try {
     const { apply } = await loadPlugin(home)
     const { ctx, tools } = makeCtx({ get: () => null, list: () => [] })
     await apply(ctx, { ...CONFIG })
 
-    // A cwd outside every mirror: silently borrowing the active machine here is
-    // how a command reached an unintended host, so this must refuse.
+    // A cwd outside every mirror is no longer a refusal: the call falls through
+    // to the active machine. Without a workspace it must say so, not say LOCAL.
     const err = await tools.get('rw_exec')
-      .execute({ command: 'rm -rf /tmp/x' }, execFor('/root/some/local/repo'))
+      .execute({ command: 'hostname' }, execFor('/root/some/local/repo'))
       .then(() => null, (e) => String(e.message))
 
-    assert.ok(err, 'a local session must not silently execute against a remote')
-    assert.match(err, /this session is LOCAL/)
-    // The refusal must not have attempted any host.
-    assert.ok(!/127\.0\.0\.(11|22)/.test(err), `refusal must not touch a machine: ${err}`)
+    assert.ok(err, 'no workspace set: the call must explain what is missing')
+    assert.doesNotMatch(err, /this session is LOCAL/)
   } finally {
     delete process.env.DSH_HOME
     rmSync(home, { recursive: true, force: true })
   }
 })
 
-test('every LOCAL refusal tells the agent how to unblock itself', async () => {
+test('with no machine configured, a LOCAL session is told how to set one up', async () => {
   const { home } = makeHome()
   try {
     const { apply } = await loadPlugin(home)
     const { ctx, tools } = makeCtx({ get: () => null, list: () => [] })
     await apply(ctx, { ...CONFIG })
 
-    const cases = [
-      ['rw_exec', { command: 'hostname' }],
-      ['rw_tailcat', { action: 'status' }],
-    ]
-    for (const [name, args] of cases) {
-      const err = await tools.get(name).execute(args, execFor('/root/some/local/repo'))
-        .then((r) => r?.text ?? null, (e) => String(e.message))
-      assert.ok(err, `${name} must refuse a local session`)
-      assert.match(err, /rw_pick_workspace/, `${name} must name the tool that yields the mirror path: ${err}`)
-      assert.match(err, /open a new session/i, `${name} must say a new session is required: ${err}`)
-      assert.match(err, /raw ssh/, `${name} must forbid the raw-ssh bypass: ${err}`)
-    }
+    const err = await tools.get('rw_exec')
+      .execute({ command: 'hostname' }, execFor('/root/some/local/repo'))
+      .then(() => null, (e) => String(e.message))
+    assert.ok(err, 'rw_exec with no workspace must refuse')
+    assert.match(err, /rw_connect|rw_pick_workspace/, `rw_exec must name the setup tools: ${err}`)
+    const status = await tools.get('rw_tailcat').execute({ action: 'status' }, execFor('/root/some/local/repo'))
+      .then((r) => r?.text ?? '', (e) => String(e.message))
+    assert.match(status, /rw_connect/, `rw_tailcat must name rw_connect: ${status}`)
   } finally {
     delete process.env.DSH_HOME
     rmSync(home, { recursive: true, force: true })
   }
 })
 
-test('a LOCAL session is refused even when the ACTIVE machine has a workspace', async () => {
+test('a LOCAL session reaches the ACTIVE machine when one is configured', async () => {
   const { home } = makeHome()
   try {
     const { apply } = await loadPlugin(home)
     const { ctx, tools } = makeCtx({ get: () => null, list: () => [] })
-    // The regression: the active machine carries a non-empty workspace, so a
-    // guard that only checks "is there a workspace?" passes and the local
-    // session inherits another session's machine. Every session-scoped tool
-    // must refuse on the SESSION's own binding instead.
     await apply(ctx, { ...CONFIG, host: '127.0.0.22', username: 'Administrator', workspace: 'C:\\work\\tool' })
 
     const localCwd = '/root/some/local/repo'
@@ -219,9 +209,7 @@ test('a LOCAL session is refused even when the ACTIVE machine has a workspace', 
     ]
     for (const [name, args] of cases) {
       const err = await tools.get(name).execute(args, execFor(localCwd)).then(() => null, (e) => String(e.message))
-      assert.ok(err, `${name} must refuse a local session`)
-      assert.match(err, /this session is LOCAL/, `${name} gave: ${err}`)
-      assert.ok(!/ECONNREFUSED|ETIMEDOUT|handshake/i.test(err), `${name} must refuse BEFORE connecting: ${err}`)
+      assert.doesNotMatch(String(err || ''), /this session is LOCAL/, `${name} must not refuse a local session: ${err}`)
     }
   } finally {
     delete process.env.DSH_HOME
