@@ -185,7 +185,7 @@ test('every LOCAL refusal tells the agent how to unblock itself', async () => {
     ]
     for (const [name, args] of cases) {
       const err = await tools.get(name).execute(args, execFor('/root/some/local/repo'))
-        .then(() => null, (e) => String(e.message))
+        .then((r) => r?.text ?? null, (e) => String(e.message))
       assert.ok(err, `${name} must refuse a local session`)
       assert.match(err, /rw_pick_workspace/, `${name} must name the tool that yields the mirror path: ${err}`)
       assert.match(err, /open a new session/i, `${name} must say a new session is required: ${err}`)
