@@ -21,7 +21,7 @@ async function fixture(t) {
   return { root, a, b, host, get, post }
 }
 
-test('local files use the recorded session root; unmarked remote routes and rw_* still refuse local sessions', async t => {
+test('local files use the recorded session root; unmarked remote routes fall back to the active machine', async t => {
   const { a, host, get } = await fixture(t)
   const context = await get('workspace-context')
   assert.equal(context.status, 200); assert.equal(context.json.kind, 'local'); assert.equal(context.json.root, a); assert.equal(context.json.host, '')
@@ -29,9 +29,12 @@ test('local files use the recorded session root; unmarked remote routes and rw_*
   assert.equal(listed.status, 200); assert.ok(listed.json.items.some(f => f.name === 'main.js'))
   const posted = await host.call('/dsh-remote/ls', { body: { sessionId: 'a', workspace: 'local', path: a } })
   assert.equal(posted.status, 200); assert.ok(posted.json.items.some(f => f.name === 'main.js'))
-  assert.equal((await host.call('/dsh-remote/ls?sessionId=a&path=' + encodeURIComponent(a), { method: 'GET' })).status, 403)
+  const unmarked = await host.call('/dsh-remote/ls?sessionId=a&path=' + encodeURIComponent(a), { method: 'GET' })
+  assert.equal(unmarked.status, 409, `no active machine configured: ${unmarked.raw}`)
+  assert.doesNotMatch(String(unmarked.json && unmarked.json.error), /this session is LOCAL/, unmarked.raw)
+  assert.doesNotMatch(unmarked.raw, /main\.js/, 'unmarked remote routes must not serve the local workspace')
   const exec = { agent: { session: { header: { cwd: a } } } }
-  await assert.rejects(() => host.tool('rw_read_file').execute({ path: 'main.js' }, exec), /LOCAL|local/)
+  await assert.rejects(() => host.tool('rw_read_file').execute({ path: 'main.js' }, exec), /rw_connect|rw_pick_workspace/)
   let forwarded = false
   for (const listener of host.listeners.get('tools/pre-execute') || []) {
     await listener({ ...exec, name: 'write', args: { path: 'main.js', content: 'native write' } }, () => { forwarded = true })

@@ -427,30 +427,24 @@ test('bound remote rw_info keeps core orientation fields', { skip: POSIX_ONLY },
   assert.match(text, /Host key:/)
 })
 
-test('LOCAL requireBinding and requireMachine refusals include ordered guide steps', async (t) => {
+test('a LOCAL session is not refused: with no machine set, the error names the setup tools', async (t) => {
   const host = await createHost({})
   t.after(async () => { await host.dispose() })
   const localDir = localDirFor(host)
   const localAgent = makeAgent({ id: 'local-refuse', cwd: localDir }).agent
   const exec = { agent: localAgent, sessionId: localAgent.id }
 
-  let listError = null
-  try {
-    await host.tool('rw_list_dir').execute({}, exec)
-  } catch (error) {
-    listError = error
+  for (const [name, args] of [['rw_list_dir', {}], ['rw_read_file', { path: '/x' }]]) {
+    let error = null
+    try {
+      await host.tool(name).execute(args, exec)
+    } catch (e) {
+      error = e
+    }
+    assert.ok(error, `${name} needs a machine to act on`)
+    assert.doesNotMatch(textOf(error), /this session is LOCAL/, `${name} must not refuse on LOCAL`)
+    assert.match(textOf(error), /rw_connect|rw_pick_workspace/, `${name} must name the setup tools`)
   }
-  assert.ok(listError, 'rw_list_dir must refuse a LOCAL session')
-  assertLocalGuide(textOf(listError), 'requireBinding refusal')
-
-  let readError = null
-  try {
-    await host.tool('rw_read_file').execute({ path: '/x' }, exec)
-  } catch (error) {
-    readError = error
-  }
-  assert.ok(readError, 'rw_read_file must refuse a LOCAL session')
-  assertLocalGuide(textOf(readError), 'requireMachine refusal')
 })
 
 test('first remote tool call delivers first-use guide once to agent inbox; second call does not duplicate', async (t) => {
