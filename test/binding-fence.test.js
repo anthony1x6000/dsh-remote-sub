@@ -1,9 +1,9 @@
 // Session → machine binding, and the fence between machines.
 //
 // This is the plugin's most dangerous invariant: a session bound to machine A must
-// never act on machine B, and a LOCAL session must never silently inherit the
-// active remote machine (issue #25: two sessions on two hosts used to take the
-// shared pool from each other, so a command could land on the wrong host).
+// never act on machine B (issue #25: two sessions on two hosts used to take the
+// shared pool from each other, so a command could land on the wrong host). A
+// session with no mirror uses the active machine, matching the rw_* tools.
 //
 // `binding.js` was at ~66% and the existing tests only covered the "LOCAL session
 // is refused" branch. Here the mirrors are real directories with real
@@ -78,7 +78,7 @@ test('a session whose cwd is machine B\'s mirror reaches B, even though A is the
 })
 
 test('a LOCAL session acts on the active machine instead of being refused', async () => {
-  await withTwoHosts(async ({ host }) => {
+  await withTwoHosts(async ({ host, srvA }) => {
     const localDir = path.join(host.root, 'just-a-local-dir')
     mkdirSync(localDir, { recursive: true })
     host.provided.set('sessions', { get: id => id === 'sess-local' ? { header: { cwd: localDir } } : undefined })
@@ -86,6 +86,8 @@ test('a LOCAL session acts on the active machine instead of being refused', asyn
       body: { path: '/srv/a/no-local-dir', op: 'mkdir', sessionId: 'sess-local', local: localDir },
     })
     assert.doesNotMatch(String(r.raw || ''), /this session is LOCAL/, `a LOCAL session must not be refused: ${r.raw}`)
+    assert.equal(r.status, 200, `mkdir on the active machine failed: ${r.raw}`)
+    assert.equal(srvA.fs.has('/srv/a/no-local-dir'), true, 'the mkdir must reach the active machine')
   })
 })
 

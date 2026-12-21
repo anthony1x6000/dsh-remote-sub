@@ -114,7 +114,7 @@ test('GET /ls?sessionId hits THIS session host, not the active machine', async (
   }
 })
 
-test('POST /fs with a LOCAL sessionId refuses instead of using the active machine', async () => {
+test('POST /fs with a LOCAL sessionId acts on the active machine', async () => {
   const { home } = makeHome()
   const sessions = { get: () => ({ header: { cwd: '/root/some/local/repo' } }) }
   try {
@@ -125,9 +125,10 @@ test('POST /fs with a LOCAL sessionId refuses instead of using the active machin
     for (const [routePath, opts] of cases) {
       const r = await call(routes, routePath, opts)
       assert.equal(r.rejected, null, `${routePath} must not reject`)
-      assert.equal(r.status, 403, `${routePath} status: ${r.status} ${r.raw}`)
-      assert.match(String(r.json && r.json.error), /LOCAL/, `${routePath} gave: ${r.raw}`)
-      assert.ok(!/127\.0\.0\.(11|22)/.test(r.raw), `${routePath} must not connect: ${r.raw}`)
+      assert.notEqual(r.status, 403, `${routePath} must not refuse a LOCAL session: ${r.raw}`)
+      assert.doesNotMatch(String(r.json && r.json.error), /this session is LOCAL/, `${routePath} gave: ${r.raw}`)
+      assert.match(String(r.json && r.json.error), /127\.0\.0\.22/, `${routePath} must target the active machine: ${r.raw}`)
+      assert.ok(!/127\.0\.0\.11/.test(r.raw), `${routePath} must not touch the other machine: ${r.raw}`)
     }
   } finally {
     delete process.env.DSH_HOME
