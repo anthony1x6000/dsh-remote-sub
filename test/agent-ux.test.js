@@ -105,7 +105,7 @@ test('localSessionGuide gives the bootstrap steps in exact order', () => {
   const step4 = guide.indexOf('4. rw_pick_workspace(path=...)')
   const step5 = guide.indexOf('5. rw_exec, rw_sync')
   assert.ok(step1 >= 0 && step2 > step1 && step3 > step2 && step4 > step3 && step5 > step4, 'steps 1-5 appear in order')
-  const ask = guide.indexOf('ask the user which one to use, then save it')
+  const ask = guide.indexOf('ask the user/prompter which one to use, then save it')
   assert.ok(ask > step2 && ask < step3, 'the username question belongs to step 2')
   assert.match(guide, /ask them to open a session there/, 'step 5 hands the session change to the user')
 })

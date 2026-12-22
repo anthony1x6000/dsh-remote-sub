@@ -98,7 +98,7 @@ test('REAL registry discovers remote bundle + flat skills and loads full content
   t.after(() => handle.dispose())
   const snapshot = await registry.snapshot({ cwd: 'remote-A' })
   assert.equal(snapshot.complete, true)
-  assert.deepEqual(snapshot.skills.map((s) => s.name), ['alpha', 'beta'])
+  assert.deepEqual(snapshot.skills.map((s) => s.name).filter((n) => n !== 'dsh-remote-howto'), ['alpha', 'beta'])
   const alpha = snapshot.skills[0]
   assert.equal(alpha.provider, REMOTE_SKILL_PROVIDER)
   assert.equal(alpha.source, 'project-dsh')

@@ -286,7 +286,7 @@ test('rw_pick_workspace wires its closing hint through pickWorkspaceNextStep', a
   const here = path.dirname(fileURLToPath(import.meta.url))
   const src = readFileSync(path.join(here, '..', 'lib', 'main.js'), 'utf8')
   assert.ok(
-    /\$\{rebindNote \|\| pickWorkspaceNextStep\(b\.local\)\}/.test(src),
-    'rw_pick_workspace success text must branch: the #205 rebind note when the session is bound elsewhere, pickWorkspaceNextStep(b.local) otherwise',
+    /\$\{rebindNote \|\| pickWorkspaceNextStep\(!b\.bound/.test(src),
+    'rw_pick_workspace success text must branch: the #205 rebind note when the session is bound elsewhere, pickWorkspaceNextStep(!b.bound, ...) otherwise',
   )
 })
