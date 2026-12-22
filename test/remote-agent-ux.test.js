@@ -369,7 +369,7 @@ test('LOCAL session prompt carries the ordered connection guide; remote prompt k
   assert.match(normalize(localPrompt), /ask the user\/prompter/i)
   assert.match(normalize(localPrompt), /save/i)
   assert.match(normalize(localPrompt), /local mirror/i)
-  assert.match(normalize(localPrompt), /(?:open a )?new session/i)
+  assert.match(normalize(localPrompt), /open a session/i)
 
   const remoteMirror = path.join(host.root, '127.0.0.11-root-22', 'proj')
   mkdirSync(remoteMirror, { recursive: true })
