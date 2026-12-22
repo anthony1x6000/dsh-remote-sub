@@ -270,8 +270,8 @@ test('normalizeLocalTools maps anything unrecognized to bootstrap', async () => 
 test('pickWorkspaceNextStep: a local session is told to OPEN the mirror first', async () => {
   const mod = await import('../lib/main.js?issue63-pure2=' + Math.random())
   const local = mod.pickWorkspaceNextStep(true)
-  assert.match(local, /this session is LOCAL/)
-  assert.match(local, /Open a session whose workspace IS the local mirror path/)
+  assert.match(local, /no remote mirror/)
+  assert.match(local, /ask them to open a session there/)
   assert.doesNotMatch(local, /^Run rw_sync/, 'a local session must not be told to just run rw_sync — it always fails')
 
   const bound = mod.pickWorkspaceNextStep(false)
@@ -286,7 +286,7 @@ test('rw_pick_workspace wires its closing hint through pickWorkspaceNextStep', a
   const here = path.dirname(fileURLToPath(import.meta.url))
   const src = readFileSync(path.join(here, '..', 'lib', 'main.js'), 'utf8')
   assert.ok(
-    /\$\{rebindNote \|\| pickWorkspaceNextStep\(b\.local\)\}/.test(src),
-    'rw_pick_workspace success text must branch: the #205 rebind note when the session is bound elsewhere, pickWorkspaceNextStep(b.local) otherwise',
+    /\$\{rebindNote \|\| pickWorkspaceNextStep\(!b\.bound/.test(src),
+    'rw_pick_workspace success text must branch: the #205 rebind note when the session is bound elsewhere, pickWorkspaceNextStep(!b.bound, ...) otherwise',
   )
 })

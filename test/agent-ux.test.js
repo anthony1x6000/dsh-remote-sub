@@ -97,18 +97,17 @@ test('firstUseRemoteGuide asks for a username only when the machine has none', (
 test('localSessionGuide gives the bootstrap steps in exact order', () => {
   const guide = localSessionGuide()
   assert.ok(guide.startsWith('LOCAL session — first steps for remote work:'))
-  assert.ok(guide.includes('A local session only exposes the bootstrap rw_* tools (rw_machines, rw_connect, rw_pick_workspace, rw_tailcat, rw_mount).'))
-  assert.ok(guide.includes('rw_exec, rw_sync and the other remote rw_* tools are hidden until you open a new session on the local mirror.'))
-  assert.ok(guide.includes('Open a new session rather than running rw_* helpers via bash.'))
-  assert.ok(guide.includes('1. Call the rw_machines tool to list machines (not a shell command).'))
-  const step1 = guide.indexOf('1. Call the rw_machines tool to list machines (not a shell command).')
-  const step2 = guide.indexOf('2. Call rw_connect(machineId=...)')
-  const step3 = guide.indexOf('3. Call rw_pick_workspace(path=...)')
-  const step4 = guide.indexOf('4. Open a NEW session whose workspace is the local mirror path returned by rw_pick_workspace')
-  assert.ok(step1 >= 0 && step2 > step1 && step3 > step2 && step4 > step3, 'steps 1-4 appear in order')
-  const ask = guide.indexOf('ask the user/prompter which username to log in as and save it for that machine')
-  assert.ok(ask > step1 && ask < step3, 'the username question belongs to step 2')
-  assert.ok(guide.includes('then run rw_sync there to download the remote files.'))
+  assert.ok(guide.includes('only the setup tools are visible: rw_machines, rw_connect, rw_pick_workspace, rw_tailcat, rw_mount.'))
+  assert.doesNotMatch(guide, /open a NEW session|Open a new session/i, 'an agent cannot open a session itself')
+  const step1 = guide.indexOf('1. rw_machines: list saved machines.')
+  const step2 = guide.indexOf('2. rw_connect(machineId=...)')
+  const step3 = guide.indexOf('3. Tailscale check')
+  const step4 = guide.indexOf('4. rw_pick_workspace(path=...)')
+  const step5 = guide.indexOf('5. rw_exec, rw_sync')
+  assert.ok(step1 >= 0 && step2 > step1 && step3 > step2 && step4 > step3 && step5 > step4, 'steps 1-5 appear in order')
+  const ask = guide.indexOf('ask the user/prompter which one to use, then save it')
+  assert.ok(ask > step2 && ask < step3, 'the username question belongs to step 2')
+  assert.match(guide, /ask them to open a session there/, 'step 5 hands the session change to the user')
 })
 
 test('firstUseRemoteGuide variants cover LOCAL, connect-failed-tailscale and username-missing', () => {
@@ -117,10 +116,10 @@ test('firstUseRemoteGuide variants cover LOCAL, connect-failed-tailscale and use
   assert.ok(local.includes('Follow the LOCAL session steps below; do not run rw_* helpers via bash.'))
   assert.ok(local.includes('LOCAL session — first steps for remote work:'))
   const localSteps = [
-    '1. Call the rw_machines tool to list machines (not a shell command).',
-    '2. Call rw_connect(machineId=...)',
-    '3. Call rw_pick_workspace(path=...)',
-    '4. Open a NEW session whose workspace is the local mirror path returned by rw_pick_workspace',
+    '1. rw_machines: list saved machines.',
+    '2. rw_connect(machineId=...)',
+    '4. rw_pick_workspace(path=...)',
+    '5. rw_exec, rw_sync',
   ]
   const localPositions = localSteps.map((step) => local.indexOf(step))
   assert.ok(

@@ -83,7 +83,7 @@ function assertLocalGuide(text, where) {
   assert.match(norm, /ask the (?:user\/prompter|user|prompter)/i, `${where}: must name who to ask for a missing username`)
   assert.match(norm, /save/i, `${where}: must tell agents to save the username`)
   assert.match(norm, /local mirror/i, `${where}: must name the local mirror`)
-  assert.match(norm, /new session/i, `${where}: must tell the agent to open a new session`)
+  assert.match(norm, /open a session/i, `${where}: must tell the agent who opens the session (the user)`)
 }
 
 /** Evaluate every registered system prompt section for one agent. */
@@ -369,7 +369,7 @@ test('LOCAL session prompt carries the ordered connection guide; remote prompt k
   assert.match(normalize(localPrompt), /ask the user\/prompter/i)
   assert.match(normalize(localPrompt), /save/i)
   assert.match(normalize(localPrompt), /local mirror/i)
-  assert.match(normalize(localPrompt), /(?:open a )?new session/i)
+  assert.match(normalize(localPrompt), /open a session/i)
 
   const remoteMirror = path.join(host.root, '127.0.0.11-root-22', 'proj')
   mkdirSync(remoteMirror, { recursive: true })
