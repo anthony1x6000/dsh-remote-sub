@@ -35,5 +35,5 @@ test('#205: the description states the scope instead of implying a cwd switch', 
 
 test('#205: the LOCAL-session closing hint is untouched', () => {
   assert.equal(pickWorkspaceNextStep(false), 'Run rw_sync to download its files into the local mirror.')
-  assert.match(pickWorkspaceNextStep(true), /this session is LOCAL/)
+  assert.match(pickWorkspaceNextStep(true), /no remote mirror/)
 })
