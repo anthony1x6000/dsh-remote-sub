@@ -122,6 +122,8 @@ test('registerHowtoSkill registers the skill through ctx.skills and returns its 
   registerHowtoSkill(ctx)
   assert.equal(registered.length, 1)
   assert.equal(registered[0].name, HOWTO_SKILL_NAME)
+  assert.equal(typeof registered[0].source, 'string')
+  assert.ok(registered[0].source.length > 0, 'DSH requires a non-empty string source on registered skills')
   assert.equal(registered[0].content, HOWTO_SKILL_BODY)
   assert.ok(registered[0].description.length > 20 && registered[0].description.length < 400)
   assert.equal(disposed, 0)
