@@ -34,7 +34,7 @@ ssh2.Client.prototype.sftp = function (cb) {
 }
 
 /** Boot the real plugin against a throwaway DSH_HOME and return rw_upload. */
-async function setup(t) {
+async function setup(t, extra = {}) {
   const home = mkdtempSync(path.join(tmpdir(), 'dsh-upload-test-'))
   t.after(() => rmSync(home, { recursive: true, force: true }))
   process.env.DSH_HOME = home
@@ -56,6 +56,7 @@ async function setup(t) {
       // (measured: the file never exited). Any test that mounts the real plugin
       // must pin the mode it needs.
       updateMode: 'off',
+      ...extra,
     },
   )
   const upload = tools['rw_upload']
@@ -98,4 +99,27 @@ test('rw_upload still rejects a missing local file with the original error', asy
     },
   )
   assert.equal(recorded.fastPut.length, 0, 'no SFTP write attempted')
+})
+
+test('rw_upload rejects a file over maxFileBytes before opening SFTP', async (t) => {
+  const { upload } = await setup(t, { maxFileBytes: 8 })
+  const localFile = path.join(tmpdir(), `dsh-upload-big-${process.pid}.bin`)
+  writeFileSync(localFile, '0123456789abcdef')
+  t.after(() => rmSync(localFile, { force: true }))
+  await assert.rejects(
+    () => upload.execute({ localPath: localFile, path: '/out/big.bin' }, {}),
+    /over 8 cap/,
+  )
+  assert.equal(recorded.fastPut.length, 0, 'oversized file must not start SFTP upload')
+})
+
+test('rw_upload rejects a local directory instead of calling fastPut', async (t) => {
+  const { upload } = await setup(t)
+  const localDir = mkdtempSync(path.join(tmpdir(), 'dsh-upload-dir-'))
+  t.after(() => rmSync(localDir, { recursive: true, force: true }))
+  await assert.rejects(
+    () => upload.execute({ localPath: localDir, path: '/out/dir' }, {}),
+    /not a regular file/i,
+  )
+  assert.equal(recorded.fastPut.length, 0, 'directory must not call fastPut')
 })
