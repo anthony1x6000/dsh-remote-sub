@@ -3,6 +3,8 @@
 All notable changes to **dsh-remote**.
 
 ## Unreleased
+
+- With `localTools: all`, the guidance no longer says remote tools are hidden, and the first-use guide no longer calls an unbound session remote-bound.
 ### 新增 `rw_mount`：经 tailcat 的单向目录挂载（编排机 → 远端）
 
 - 新增第 23 个模型工具 `rw_mount`：`action="mount"` 把**编排机本地目录**通过 `tailcat serve --json --allow=<远端 nodekey> --files=<dir>:rw files` 共享给远端机器，远端用 sshfs 经私有 `ProxyCommand` 脚本挂载到指定绝对目录；`readOnly: true` 时服务端以 `:ro` 暴露。

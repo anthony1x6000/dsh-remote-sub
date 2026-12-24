@@ -1,6 +1,8 @@
 // Pure agent-facing UX text builders and helpers for dsh-remote.
 // Written first: the module turns these exact phrases and ordering into the
 // guidance shown to agents and users.
+import { readFile } from 'node:fs/promises'
+import { pickWorkspaceNextStep } from '../lib/main.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -295,4 +297,21 @@ test('createFirstUseTracker treats empty keys safely', () => {
   assert.equal(tracker.has('keep'), true, 'empty reset keys do not clear real deliveries')
   tracker.reset()
   assert.equal(tracker.has('keep'), false)
+})
+
+test("with localTools 'all' a LOCAL session is never told its remote tools are hidden", () => {
+  for (const text of [
+    localSessionGuide('all'),
+    firstUseRemoteGuide({ variant: 'local', localTools: 'all' }),
+    pickWorkspaceNextStep(true, 'all'),
+  ]) {
+    assert.doesNotMatch(text, /hidden|not available here|only the setup tools|open a session/i)
+  }
+  assert.match(localSessionGuide('all'), /every rw_\* tool works here/)
+  assert.match(pickWorkspaceNextStep(true, 'bootstrap'), /not available here/)
+})
+
+test('first-use guidance calls a session remote only when it has a mirror bound', async () => {
+  const source = await readFile(new URL('../lib/main.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /b && b\.local \? 'local' : 'remote'/)
 })
