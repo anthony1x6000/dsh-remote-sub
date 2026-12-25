@@ -7,8 +7,8 @@ import { createHost } from './harness/plugin-host.js'
 
 test('sftp fastPut/fastGet survive longer than commandTimeoutMs (minimum 120s)', async () => {
   const sftp = new EventEmitter()
-  sftp.fastPut = (_lp, _rp, cb) => { setTimeout(() => cb(null), 60) }
-  sftp.fastGet = (_rp, _lp, cb) => { setTimeout(() => cb(null), 60) }
+  sftp.fastPut = (_lp, _rp, _opts, cb) => { setTimeout(() => cb(null), 60) }
+  sftp.fastGet = (_rp, _lp, _opts, cb) => { setTimeout(() => cb(null), 60) }
   sftp.stat = (_p, cb) => { setTimeout(() => cb(null, { size: 1 }), 60) }
   const surface = buildSftpSurface(sftp, { commandTimeoutMs: 25 })
   await surface.fastPut('/a', '/b')
