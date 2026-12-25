@@ -144,6 +144,7 @@ test('remote mount script bootstraps sshfs when it is absent and refuses clearly
   assert.match(script, /\$HOME\/\.cache\/dsh-remote\/sshfs/)
   assert.match(script, /sshfs is not available on the remote machine/i)
   assert.match(script, /install sshfs|apt-get download sshfs/)
+  assert.match(script, /direction="pull"/)
 })
 
 test('remote mount script installs sshfs with the available package manager, never prompting', () => {
