@@ -4,6 +4,11 @@ All notable changes to **dsh-remote**.
 
 ## Unreleased
 
+- Each session without a mirror now keeps the machine and workspace it connected to. Another session's `rw_connect`, `rw_pick_workspace` or a settings change no longer moves it, subagents start on their parent's machine, and the choice survives a restart. A failed `rw_connect` leaves the session where it was and says so.
+- `rw_exec` output starts with the machine and directory it ran in, and says when the connection ended without an exit code. Background jobs may run up to 24 hours (default 1 hour).
+- `rw_upload` times out only when a transfer stops moving, retries once on a new channel, and reports how much of an incomplete file arrived.
+- `rw_upload` and `rw_download` accept `remotePath`, `rw_exec` accepts `workdir`, and a pull mount creates its local directory.
+- Workspace, download and sandbox refusals name the machine, the path and the next step.
 - With `localTools: all`, the guidance no longer says remote tools are hidden, and the first-use guide no longer calls an unbound session remote-bound.
 ### 新增 `rw_mount`：经 tailcat 的单向目录挂载（编排机 → 远端）
 
