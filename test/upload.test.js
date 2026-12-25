@@ -19,7 +19,7 @@ import { apply } from '../lib/index.js'
 const recorded = { fastPut: [], mkdir: [] }
 
 // Fake Client surface. Argument ORDER matters: this fake encodes ssh2's real
-// contract — fastPut(localPath, remotePath).
+// contract — fastPut(localPath, remotePath, options, callback).
 ssh2.Client.prototype.connect = function () {
   const self = this
   setImmediate(() => self.emit('ready'))
@@ -28,7 +28,7 @@ ssh2.Client.prototype.end = function () {}
 ssh2.Client.prototype.sftp = function (cb) {
   const sftp = {
     mkdir: (p, cb2) => { recorded.mkdir.push(p); cb2(null) },
-    fastPut: (lp, p, cb2) => { recorded.fastPut.push([lp, p]); cb2(null) },
+    fastPut: (lp, p, _opts, cb2) => { recorded.fastPut.push([lp, p]); cb2(null) },
   }
   setImmediate(() => cb(null, sftp))
 }
