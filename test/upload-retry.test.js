@@ -1,29 +1,41 @@
-// rw_upload: a slow transfer that keeps moving is not a timeout, a dropped
-// channel is retried once, and a failure says the remote file is incomplete.
+// rw_upload / rw_download: SFTP transfers have no timeout, a dead channel
+// fails fast instead of hanging, a dropped upload channel is retried once, and
+// a failure says the remote file is incomplete.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { buildSftpSurface } from '../lib/sftp-surface.js'
 import { putWithRetry } from '../lib/upload-file.js'
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-test('progress keeps a slow upload alive past the transfer timeout', async () => {
-  const channel = {
-    on() {},
-    async fastPut(_local, _remote, opts, cb) {
-      for (let i = 1; i <= 6; i++) { await wait(20); opts.step(i, 1, 6) }
-      cb(null)
-    },
-  }
-  await buildSftpSurface(channel, { commandTimeoutMs: 20, transferTimeoutMs: 60 }).fastPut('/l', '/r')
+test('fastPut and fastGet survive past commandTimeoutMs without progress', async () => {
+  const channel = new EventEmitter()
+  channel.fastPut = (_local, _remote, _opts, cb) => { setTimeout(() => cb(null), 60) }
+  channel.fastGet = (_remote, _local, _opts, cb) => { setTimeout(() => cb(null), 60) }
+  const surface = buildSftpSurface(channel, { commandTimeoutMs: 20, transferTimeoutMs: 10 })
+  await surface.fastPut('/l', '/r')
+  await surface.fastGet('/r', '/l')
 })
 
-test('an upload with no progress still times out', async () => {
-  const channel = { on() {}, fastPut() {} }
-  await assert.rejects(
-    () => buildSftpSurface(channel, { commandTimeoutMs: 20, transferTimeoutMs: 40 }).fastPut('/l', '/r'),
-    /timed out/,
-  )
+test('a closed channel rejects an in-flight fastPut or fastGet instead of hanging', async () => {
+  for (const op of ['fastPut', 'fastGet']) {
+    for (const event of ['end', 'close', 'error']) {
+      const channel = new EventEmitter()
+      channel[op] = () => { queueMicrotask(() => channel.emit(event)) }
+      const surface = buildSftpSurface(channel, { commandTimeoutMs: 5000 })
+      await assert.rejects(() => surface[op]('/a', '/b'), /sftp channel closed/)
+    }
+  }
+})
+
+test('a slow upload that makes progress still completes', async () => {
+  const channel = new EventEmitter()
+  channel.fastPut = async (_local, _remote, _opts, cb) => {
+    for (let i = 1; i <= 4; i++) await wait(15)
+    cb(null)
+  }
+  await buildSftpSurface(channel, { commandTimeoutMs: 20 }).fastPut('/l', '/r')
 })
 
 const flaky = (failures, size) => {

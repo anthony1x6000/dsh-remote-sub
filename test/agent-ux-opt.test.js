@@ -5,7 +5,7 @@ import { buildSftpSurface } from '../lib/sftp-surface.js'
 import { classifyError } from '../lib/errors.js'
 import { createHost } from './harness/plugin-host.js'
 
-test('sftp fastPut/fastGet survive longer than commandTimeoutMs (minimum 120s)', async () => {
+test('sftp fastPut/fastGet have no timeout while metadata ops keep commandTimeoutMs', async () => {
   const sftp = new EventEmitter()
   sftp.fastPut = (_lp, _rp, _opts, cb) => { setTimeout(() => cb(null), 60) }
   sftp.fastGet = (_rp, _lp, _opts, cb) => { setTimeout(() => cb(null), 60) }
