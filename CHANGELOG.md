@@ -4,6 +4,7 @@ All notable changes to **dsh-remote**.
 
 ## Unreleased
 
+- Settings → Remote workspace now has a **New machine** action for adding SSH hosts directly, without first editing `~/.ssh/config`.
 - Each session without a mirror now keeps the machine and workspace it connected to. Another session's `rw_connect`, `rw_pick_workspace` or a settings change no longer moves it, subagents start on their parent's machine, and the choice survives a restart. A failed `rw_connect` leaves the session where it was and says so.
 - `rw_exec` output starts with the machine and directory it ran in, and says when the connection ended without an exit code. Background jobs may run up to 24 hours (default 1 hour).
 - `rw_upload` times out only when a transfer stops moving, retries once on a new channel, and reports how much of an incomplete file arrived.
