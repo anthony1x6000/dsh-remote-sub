@@ -35,6 +35,7 @@ export const DEFAULT_CONFIG = {
   maxOutputChars: 10000, maxFileBytes: 100000, hostKeyMode: 'off',
   useAgent: false, keyboardInteractive: false, autoPush: false, auditLog: false,
   encoding: 'utf-8', updateMode: 'off', updateCheckIntervalMs: 0,
+  tailcatAutoInstall: false,
   credentialFallback: 'refuse',
 }
 
