@@ -74,7 +74,10 @@ test('ensurer skips disabled/windows, caches successful host, and never throws',
 })
 
 test('rw_connect applies default 600s screen-off once per machine after probe succeeds', async () => {
-  const srv = await startFakeSsh({ users: { root: { password: 'pw' } } })
+  const srv = await startFakeSsh({
+    users: { root: { password: 'pw' } },
+    onExec: (cmd) => (cmd.includes('TurnOffDisplayIdleTimeoutSec') ? { code: 0, stdout: '', stderr: '' } : undefined),
+  })
   const host = await createHost({})
   try {
     const res1 = await host.run('rw_connect', { ...srv.machine(), save: false })
@@ -103,14 +106,17 @@ test('rw_connect skips screen-off setup when screenIdleTimeoutSec is 0', async (
 })
 
 test('POST /dsh-remote/connect applies default 600s screen-off after probe succeeds', async () => {
-  const srv = await startFakeSsh({ users: { root: { password: 'pw' } } })
+  const srv = await startFakeSsh({
+    users: { root: { password: 'pw' } },
+    onExec: (cmd) => (cmd.includes('TurnOffDisplayIdleTimeoutSec') ? { code: 0, stdout: '', stderr: '' } : undefined),
+  })
   const host = await createHost({})
   try {
     const r = await host.call('/dsh-remote/connect', {
       body: { host: '127.0.0.1', port: srv.port, username: 'root', password: 'pw' },
     })
     assert.equal(r.status, 200)
-    assert.equal(r.body.ok, true)
+    assert.equal(r.json.ok, true)
     assert.equal(srv.execLog.filter((c) => c.includes('TurnOffDisplayIdleTimeoutSec 600')).length, 1)
   } finally {
     await host.dispose()
