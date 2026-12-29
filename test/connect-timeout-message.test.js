@@ -1,4 +1,4 @@
-// rw_connect's post-dial probe (`echo ok`, hardcoded 8000ms) used to report a
+// rw_connect's post-dial probe (`echo ok`) used to report a
 // timeout as a bare `connect failed: exit -1`.
 //
 // pool.exec never rejects: its deadline RESOLVES with
@@ -13,8 +13,7 @@
 // The unit tests below pin the sentence and the non-timeout parity; the last
 // test pins the WIRING end-to-end against the fake ssh server with a delayed
 // `echo ok` — the REAL pool deadline path, same trick as issue #125's discover
-// timeout. It costs ~8.5s because the 8000ms budget is the bug's own constant,
-// not a config knob.
+// timeout. The probe now uses the configured connect and command deadlines.
 //
 // Values are RFC 5737 / loopback placeholders; the fake server and the temp
 // DSH_HOME keep ~/.ssh/config untouched.
@@ -29,9 +28,9 @@ import { startFakeSsh } from './harness/fake-ssh.js'
 test('a TIMEOUT probe result is reported as a timeout with the budget and the host', () => {
   const text = connectFailureText(
     { code: -1, signal: 'TIMEOUT', stdout: '', stderr: '' },
-    { host: '203.0.113.10', timeoutMs: 8000 },
+    { host: '203.0.113.10', timeoutMs: 1500 },
   )
-  assert.match(text, /timed out after 8000ms/)
+  assert.match(text, /timed out after 1500ms/)
   assert.match(text, /203\.0\.113\.10/)
   assert.doesNotMatch(text, /exit -1/, 'the bare exit code must not come back')
 })
@@ -54,7 +53,7 @@ test('rw_connect reports a timed-out post-dial probe instead of "exit -1"', asyn
     users: { root: { password: 'pw' } },
     // Stall ONLY the probe command; platform detection (`uname -s`) answers
     // from the default table so the connect stage stays fast. 8500 > the
-    // hardcoded 8000ms budget, so the pool's own timer wins and resolves the
+    // harness's configured 1500ms connect deadline, so the pool's own timer resolves the
     // exact shape the bug used to eat.
     onExec: (cmd) => (cmd === 'echo ok' ? { delayMs: 8500 } : null),
   })
@@ -63,7 +62,7 @@ test('rw_connect reports a timed-out post-dial probe instead of "exit -1"', asyn
     const res = await host.run('rw_connect', { ...srv.machine(), save: false })
     assert.equal(typeof res.text, 'string')
     assert.match(res.text, /^connect failed: /)
-    assert.match(res.text, /timed out after 8000ms/)
+    assert.match(res.text, /timed out after 1500ms/)
     assert.match(res.text, /127\.0\.0\.1/)
     assert.doesNotMatch(res.text, /exit -1/, 'the old bare-exit text must be gone')
   } finally {
